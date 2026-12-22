@@ -1,647 +1,1151 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0f172a">
-  <title>UdaanPro - Accounting Web App</title>
-  <link rel="stylesheet" href="style.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <!-- Lucide Icons -->
+  <title>UdaanPro Ledger — Self-Correcting Accounting Suite</title>
+  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
   <!-- Login Screen Overlay -->
   <div id="login-overlay" class="login-overlay">
-    <div class="card login-card">
-        <div style="text-align: center; margin-bottom: 2rem;">
-            <i data-lucide="wallet" style="width: 48px; height: 48px; color: var(--accent); margin-bottom: 1rem;"></i>
-            <h2>UdaanPro Login</h2>
-            <p class="text-muted">Enter your team credentials</p>
+    <div class="login-card">
+      <div style="text-align:center;margin-bottom:1.5rem;">
+        <div class="login-logo">
+          <i data-lucide="landmark" style="width:26px;height:26px;"></i>
+        </div>
+        <h2>UdaanPro Ledger</h2>
+        <p style="color:#64748b;font-size:0.86rem;margin-top:0.2rem;">Self-Correcting Double-Entry Accounting</p>
+      </div>
+      <form id="login-form">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="login-user" placeholder="admin" autocomplete="username">
         </div>
         <div class="form-group">
-            <label>Username</label>
-            <input type="text" id="login-user" placeholder="admin">
+          <label>Password</label>
+          <input type="password" id="login-pass" placeholder="admin, sales, or finance" autocomplete="current-password">
         </div>
-        <div class="form-group">
-            <label>Password</label>
-            <input type="password" id="login-pass" placeholder="sales or finance">
-        </div>
-        <button id="login-btn" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Login</button>
-        <p id="login-error" style="color: var(--danger); text-align: center; margin-top: 1rem; display: none;">Invalid credentials.</p>
+        <button id="login-btn" type="submit" class="btn btn-primary" style="width:100%;padding:0.65rem;margin-top:0.25rem;">Sign In</button>
+      </form>
+      <div style="margin-top:1.15rem;text-align:center;font-size:0.74rem;color:#64748b;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;">Quick Demo Access</div>
+      <div class="login-quick-grid">
+        <button type="button" class="login-quick-btn" id="quick-admin-btn">Full Admin</button>
+        <button type="button" class="login-quick-btn" id="quick-sales-btn">Sales Team</button>
+        <button type="button" class="login-quick-btn" id="quick-finance-btn">Finance Team</button>
+      </div>
+      <p style="text-align:center;margin-top:0.85rem;font-size:0.76rem;color:#64748b;">
+        Username: <strong>admin</strong> &nbsp;|&nbsp; Pass: <strong>admin</strong> / <strong>sales</strong> / <strong>finance</strong>
+      </p>
+      <p id="login-error" style="color:#dc2626;text-align:center;margin-top:0.6rem;font-size:0.82rem;display:none;"></p>
     </div>
   </div>
 
-  <div id="app" class="app-container" style="display: none;">
+  <!-- Main App Shell -->
+  <div id="app" class="app-container" style="display:none;">
     <div id="sidebar-overlay" class="sidebar-overlay"></div>
-    <nav class="sidebar">
-      <div class="logo">
-         <i data-lucide="wallet"></i>
-         <h2>UdaanPro</h2>
-      </div>
-      <div style="margin-bottom: 1.5rem; padding: 0.5rem; background: var(--bg-tertiary); border-radius: 4px; font-size: 0.8rem; text-align: center; color: var(--text-secondary);">
-         Logged in as: <strong id="logged-in-role" style="color: var(--accent);"></strong>
-         <br>
-         <a href="#" id="logout-btn" style="display: inline-block; margin-top: 0.5rem; font-size: 0.8rem; text-decoration: underline;">Logout</a>
-      </div>
-      <ul class="nav-links">
-        <li data-role="all"><a href="#dashboard" class="nav-item active" data-target="dashboard"><i data-lucide="layout-dashboard"></i> Dashboard</a></li>
-        
-        <!-- Sales Team Links -->
-        <li data-role="sales"><a href="#inventory" class="nav-item" data-target="inventory"><i data-lucide="package"></i> Inventory</a></li>
-        <li data-role="sales"><a href="#pos" class="nav-item" data-target="pos"><i data-lucide="monitor-speaker"></i> Billing / POS</a></li>
-        <li data-role="sales"><a href="#bill-history" class="nav-item" data-target="bill-history"><i data-lucide="receipt"></i> Bill History</a></li>
-        
-        <!-- Finance Team Links -->
-        <li data-role="finance"><a href="#cash-book" class="nav-item" data-target="cash-book"><i data-lucide="coins"></i> Cash Book</a></li>
-        <li data-role="finance"><a href="#journal" class="nav-item" data-target="journal"><i data-lucide="book-marked"></i> Journal</a></li>
-        <li data-role="finance"><a href="#ledger" class="nav-item" data-target="ledger"><i data-lucide="book"></i> Ledger</a></li>
-        <li data-role="finance"><a href="#trial-balance" class="nav-item" data-target="trial-balance"><i data-lucide="scale"></i> Trial Balance</a></li>
-        <li data-role="finance"><a href="#financial-statements" class="nav-item" data-target="financial-statements"><i data-lucide="pie-chart"></i> Statements</a></li>
-        
-        <li data-role="all"><a href="#settings" class="nav-item" data-target="settings"><i data-lucide="settings"></i> Settings</a></li>
-      </ul>
-      <div class="sidebar-footer">
-         <button id="force-sync-btn" class="btn btn-secondary btn-sm" style="width: 100%; display: flex; gap: 0.5rem; justify-content: center; align-items: center;">
-            <i data-lucide="refresh-cw"></i> Sync Data
-         </button>
-      </div>
-    </nav>
-    <main class="main-content">
-      <header class="topbar">
-        <div style="display: flex; align-items: center; gap: 1rem;">
-            <button id="mobile-menu-btn" class="mobile-menu-btn" style="background: transparent; border: none; color: var(--text-primary); cursor: pointer; display: none;">
-                <i data-lucide="menu"></i>
-            </button>
-            <h1 id="page-title">Dashboard</h1>
+
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><i data-lucide="landmark"></i></div>
+        <div class="brand-text">
+          <h2>UdaanPro</h2>
+          <span id="sidebar-org-name">DPS Nacharam</span>
         </div>
-        <div class="sync-status" id="sync-status">
-            <span class="status-indicator"></span>
-            <span id="sync-status-text">Not configured</span>
+      </div>
+
+      <div class="role-box">
+        <div class="role-box-top">
+          <span>Access: <strong id="logged-in-role" style="color:#fff;">Admin</strong></span>
+          <button type="button" id="logout-btn">Logout</button>
+        </div>
+        <div class="role-switcher" title="Switch workspace view">
+          <button type="button" data-switch-role="admin">Admin</button>
+          <button type="button" data-switch-role="sales">Sales</button>
+          <button type="button" data-switch-role="finance">Finance</button>
+        </div>
+      </div>
+
+      <ul class="nav-links">
+        <li class="nav-section-label" data-section="all">Overview</li>
+        <li data-role="all"><a href="#dashboard" class="nav-item active" data-target="dashboard"><i data-lucide="layout-dashboard"></i> Dashboard</a></li>
+        <li data-role="all"><a href="#reconcile" class="nav-item" data-target="reconcile"><i data-lucide="shield-check"></i> Audit &amp; Tally <span class="nav-badge ok" id="nav-tally-badge">OK</span></a></li>
+
+        <li class="nav-section-label" data-section="sales">Sales &amp; Stock Books</li>
+        <li data-role="sales"><a href="#inventory" class="nav-item" data-target="inventory"><i data-lucide="package"></i> Inventory</a></li>
+        <li data-role="sales"><a href="#pos" class="nav-item" data-target="pos"><i data-lucide="receipt"></i> Billing / POS</a></li>
+        <li data-role="sales"><a href="#bill-history" class="nav-item" data-target="bill-history"><i data-lucide="history"></i> Bill Register</a></li>
+
+        <li class="nav-section-label" data-section="finance">Accounting Books</li>
+        <li data-role="finance"><a href="#cash-book" class="nav-item" data-target="cash-book"><i data-lucide="wallet"></i> Cash &amp; Bank Book</a></li>
+        <li data-role="finance"><a href="#journal" class="nav-item" data-target="journal"><i data-lucide="book-open"></i> Day Book / Journal</a></li>
+        <li data-role="finance"><a href="#ledger" class="nav-item" data-target="ledger"><i data-lucide="book-text"></i> General Ledger</a></li>
+        <li data-role="finance"><a href="#trial-balance" class="nav-item" data-target="trial-balance"><i data-lucide="scale"></i> Trial Balance</a></li>
+
+        <li class="nav-section-label" data-section="finance">Financial Reports</li>
+        <li data-role="finance"><a href="#financial-statements" class="nav-item" data-target="financial-statements"><i data-lucide="file-spreadsheet"></i> P&amp;L &amp; Balance Sheet</a></li>
+        <li data-role="finance"><a href="#consignors" class="nav-item" data-target="consignors"><i data-lucide="users"></i> Consignor Summary</a></li>
+
+        <li class="nav-section-label" data-section="all">System</li>
+        <li data-role="all"><a href="#settings" class="nav-item" data-target="settings"><i data-lucide="settings"></i> Settings &amp; Data</a></li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <button id="sidebar-reconcile-btn" class="btn-sidebar" title="Run self-correcting tally check">
+          <i data-lucide="check-check"></i> Self-Correct &amp; Tally
+        </button>
+        <button id="force-sync-btn" class="btn-sidebar">
+          <i data-lucide="refresh-cw"></i> Sync GitHub Data
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="topbar-title-wrap">
+            <h1 id="page-title">Dashboard</h1>
+            <div class="topbar-subtitle" id="page-subtitle">Real-time cross-book accounting summary</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="topbar-tally-pill" class="tally-pill ok" title="Click to open Audit &amp; Reconciliation Center">
+            <i data-lucide="check-circle-2"></i>
+            <span class="tally-label-full" id="topbar-tally-text">All Books Tallied</span>
+          </button>
+          <button id="undo-btn" class="icon-btn" title="Undo last edit" disabled>
+            <i data-lucide="undo-2"></i>
+          </button>
+          <button id="theme-toggle-btn" class="icon-btn" title="Toggle light / dark theme">
+            <i data-lucide="moon"></i>
+          </button>
+          <div class="sync-status" id="sync-status">
+            <span class="status-indicator" id="sync-dot"></span>
+            <span id="sync-status-text">Local Repo Data</span>
+          </div>
         </div>
       </header>
-      <div id="view-container" class="view-container">
-        <!-- Content gets injected here -->
-      </div>
+
+      <div id="view-container" class="view-container"></div>
     </main>
   </div>
 
-  <!-- Templates -->
-  <template id="tpl-dashboard">
-    <div class="dashboard-grid">
-      <div class="card stat-card">
-        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.2); color: var(--success);"><i data-lucide="trending-up"></i></div>
-        <div class="stat-info">
-           <h3>Total Cash Balance</h3>
-           <p id="dash-cash-balance">₹ 0.00</p>
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ==================== GLOBAL REUSABLE MODALS ==================== -->
+
+  <!-- Edit Bill Modal (Sales / Bill Register) -->
+  <div id="edit-bill-modal" class="modal">
+    <div class="modal-content wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="edit-bill-title">Edit Sales Invoice</h3>
+          <p class="text-muted" style="font-size:0.78rem;">Edit any input value below. Subtotals, commission split, stock, and linked journal/ledger/statements update automatically.</p>
         </div>
+        <button type="button" class="btn btn-ghost btn-icon modal-close" data-close="edit-bill-modal">✕</button>
       </div>
-      <div class="card stat-card">
-        <div class="stat-icon" style="background: rgba(59, 130, 246, 0.2); color: var(--accent);"><i data-lucide="file-check-2"></i></div>
-        <div class="stat-info">
-           <h3>Total Bills Generated</h3>
-           <p id="dash-bills-count">0</p>
+      <input type="hidden" id="edit-bill-id">
+      <div class="form-row-4">
+        <div class="form-group">
+          <label>Invoice No</label>
+          <input type="text" id="edit-bill-no">
         </div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-icon" style="background: rgba(239, 68, 68, 0.2); color: var(--danger);"><i data-lucide="arrow-down-right"></i></div>
-        <div class="stat-info">
-           <h3>Total Expenses</h3>
-           <p id="dash-expenses">₹ 0.00</p>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="edit-bill-date">
         </div>
-      </div>
-      <div class="card stat-card">
-        <div class="stat-icon" style="background: rgba(168, 85, 247, 0.2); color: #a855f7;"><i data-lucide="book-open-check"></i></div>
-        <div class="stat-info">
-           <h3>Total Journal Entries</h3>
-           <p id="dash-journal-count">0</p>
+        <div class="form-group">
+          <label>Time</label>
+          <input type="text" id="edit-bill-time" placeholder="e.g. 09:45 AM">
         </div>
-      </div>
-    </div>
-    
-    <div class="recent-section">
-      <div class="card">
-        <h2>Recent Transactions</h2>
-        <div class="table-container">
-          <table id="dash-recent-table" class="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Account</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  </template>
-
-  <template id="tpl-settings">
-    <div class="card settings-card">
-      <h2>GitHub Repository Configuration</h2>
-      <p class="text-muted" style="margin-bottom: 1.5rem;">Configure your GitHub Personal Access Token to sync your data to your repository. This ensures your data is safe and versioned.</p>
-      
-      <div class="form-group">
-        <label>GitHub Personal Access Token (PAT) <span class="required">*</span></label>
-        <input type="password" id="gh-pat" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
-        <small>Needs 'repo' scope.</small>
-      </div>
-      
-      <div class="form-group">
-        <label>Repository Owner (Username)</label>
-        <input type="text" id="gh-owner" placeholder="Tanmay201010">
-      </div>
-      
-      <div class="form-group">
-        <label>Repository Name</label>
-        <input type="text" id="gh-repo" placeholder="udaan">
-      </div>
-
-      <div class="form-group">
-        <label>File Path</label>
-        <input type="text" id="gh-path" placeholder="e.g., data.json" value="data.json">
-      </div>
-
-      <div class="form-group">
-        <label>Register / Terminal Identifier</label>
-        <input type="text" id="gh-terminal" placeholder="e.g. Phone A, Counter 1, Register 2" value="Counter 1">
-        <small style="color:var(--text-secondary);">Used to distinguish sales and prevent invoice collisions across multiple phones/devices.</small>
-      </div>
-      
-      <div class="actions" style="margin-top: 2rem;">
-         <button id="save-settings-btn" class="btn btn-primary">Save Configuration & Test</button>
-      </div>
-
-      <div id="settings-msg" style="margin-top: 1rem;"></div>
-
-      <hr style="border: 0; border-top: 1px solid var(--border); margin: 2rem 0;">
-      <h2>Data Backup & Restore</h2>
-      <p class="text-muted" style="margin-bottom: 1rem;">Export your full database as JSON or import/restore a recovered data file.</p>
-      <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-        <button id="backup-download-btn" class="btn btn-secondary"><i data-lucide="download"></i> Download Full Backup</button>
-        <button id="backup-import-btn" class="btn btn-secondary"><i data-lucide="upload"></i> Restore / Import JSON</button>
-        <input type="file" id="backup-file-input" accept=".json" style="display: none;">
-      </div>
-      <div id="backup-msg" style="margin-top: 1rem;"></div>
-    </div>
-  </template>
-
-  <template id="tpl-inventory">
-      <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.5rem;">
-            <h2>Inventory Management</h2>
-            <div style="display:flex; gap:0.5rem;">
-              <button id="reconcile-stock-btn" class="btn btn-secondary"><i data-lucide="scale"></i> Audit & Reconcile Stock</button>
-              <button id="new-item-btn" class="btn btn-primary"><i data-lucide="plus"></i> Add Product</button>
-            </div>
-          </div>
-          <div class="table-container">
-              <table class="data-table" id="inventory-table">
-                  <thead>
-                       <tr>
-                           <th>Product Name</th>
-                           <th>Consignor</th>
-                           <th>Quantity</th>
-                           <th>Price (₹)</th>
-                           <th>Actions</th>
-                       </tr>
-                  </thead>
-                  <tbody></tbody>
-              </table>
-          </div>
-      </div>
-      <!-- Add Item Modal -->
-      <div id="inventory-modal" class="modal" style="display: none;">
-          <div class="modal-content card" style="max-width: 400px; margin: 10% auto;">
-              <h3 id="inv-modal-title">Add New Product</h3>
-              <input type="hidden" id="inv-edit-id" value="">
-              <div class="form-group" style="margin-top: 1rem;">
-                  <label>Product Name</label>
-                  <input type="text" id="inv-name" placeholder="e.g., Premium Widget">
-              </div>
-              <div class="form-group">
-                  <label>Consignor Name</label>
-                  <input type="text" id="inv-consignor" placeholder="e.g., Ravi Traders">
-              </div>
-              <div class="form-group">
-                  <label>Quantity</label>
-                  <input type="number" id="inv-qty" min="1" step="1" value="1">
-              </div>
-              <div class="form-group">
-                  <label>Selling Price (₹) — Inventory/Cost Price</label>
-                  <input type="number" id="inv-price" min="0" step="1" placeholder="e.g., 500">
-              </div>
-              <div class="actions" style="margin-top: 1.5rem; justify-content: flex-end; display: flex; gap: 1rem;">
-                  <button id="inv-cancel-btn" class="btn btn-secondary">Cancel</button>
-                  <button id="inv-save-btn" class="btn btn-primary">Save Product</button>
-              </div>
-          </div>
-      </div>
-      <!-- Reconcile Stock Modal -->
-      <div id="reconcile-modal" class="modal" style="display: none;">
-          <div class="modal-content card" style="max-width: 700px; margin: 5% auto; max-height: 85vh; display: flex; flex-direction: column;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                  <h3>📊 Stock Audit & Sales Reconciliation</h3>
-                  <button id="reconcile-close-btn" class="btn btn-secondary btn-sm" style="padding:0.25rem 0.5rem;">✕</button>
-              </div>
-              <p style="font-size:0.875rem; color:var(--text-secondary); margin-bottom:1rem;">
-                  This tool audits total units sold across all sales invoices in Bill History and calculates accurate remaining stock.
-              </p>
-              <div class="table-container" style="flex: 1; overflow-y: auto; max-height: 400px;">
-                  <table class="data-table" id="reconcile-table">
-                      <thead>
-                          <tr>
-                              <th>Product</th>
-                              <th>Current Stock</th>
-                              <th>Total Sold</th>
-                              <th>Remaining Stock</th>
-                          </tr>
-                      </thead>
-                      <tbody></tbody>
-                  </table>
-              </div>
-              <div style="margin-top: 1.5rem; display: flex; justify-content: flex-end; gap: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
-                  <button id="reconcile-cancel-btn" class="btn btn-secondary">Close</button>
-                  <button id="reconcile-apply-btn" class="btn btn-primary"><i data-lucide="check"></i> Auto-Apply Reconciled Stock</button>
-              </div>
-          </div>
-      </div>
-  </template>
-
-  <template id="tpl-pos">
-    <div class="bill-book-layout">
-        <div class="card form-panel">
-            <h2>Billing Counter (POS)</h2>
-            <div class="split-layout">
-                <div class="form-group">
-                    <label>Invoice No</label>
-                    <input type="text" id="pos-no" placeholder="#000001" readonly style="background-color: var(--bg-tertiary); cursor: not-allowed;">
-                </div>
-                <div class="form-group">
-                    <label>Issue Date</label>
-                    <input type="date" id="pos-date" readonly style="background-color: var(--bg-tertiary); cursor: not-allowed;">
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Issued To</label>
-                <input type="text" id="pos-customer" placeholder="Customer Name" autocomplete="off">
-            </div>
-            
-            <h3 style="margin-top: 1rem; margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);">Add Items</h3>
-            <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; align-items: flex-end; flex-wrap: wrap;">
-                <div class="form-group" style="flex: 2; min-width: 160px; margin-bottom: 0;">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <label style="margin-bottom:0.25rem;">Select Product (Search or Pick)</label>
-                        <span id="pos-stock-badge" style="font-size:0.75rem; color:var(--text-secondary);"></span>
-                    </div>
-                    <input type="text" id="pos-product-input" list="pos-product-datalist" placeholder="Click or type to search item..." class="custom-select" autocomplete="off" style="width: 100%;">
-                    <datalist id="pos-product-datalist"></datalist>
-                </div>
-                <div class="form-group" style="flex: 0.8; min-width: 70px; margin-bottom: 0;">
-                    <label>Qty</label>
-                    <input type="number" id="pos-qty" min="1" step="1" value="1" autocomplete="off" style="padding: 0.5rem; width: 100%;">
-                </div>
-                <div class="form-group" style="flex: 1; min-width: 90px; margin-bottom: 0;">
-                    <label>Sale Price (₹)</label>
-                    <input type="number" id="pos-sale-price" placeholder="e.g. 600" autocomplete="off" style="padding: 0.5rem; width: 100%;">
-                </div>
-                <button id="pos-add-item-btn" class="btn btn-secondary" style="height: 44px;"><i data-lucide="plus"></i> Add</button>
-            </div>
-
-            <div id="pos-items-container">
-                <!-- Selected Items List -->
-            </div>
-            
-            <div class="form-group" style="margin-top: 1.5rem;">
-                <label>Payment Method</label>
-                <select id="pos-note" class="custom-select">
-                    <option value="Cash">Cash</option>
-                    <option value="UPI">UPI</option>
-                </select>
-            </div>
-
-            <div class="actions" style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                <button id="generate-bill-btn" class="btn btn-primary" style="width: 100%; font-size: 1.1rem; padding: 0.75rem;">Generate & Export Bill</button>
-                <button id="save-history-btn" class="btn btn-secondary" style="width: 100%; padding: 0.75rem;">Save to History Only</button>
-            </div>
-        </div>
-        
-        <div class="preview-panel" style="position: absolute; left: -9999px; top: -9999px;">
-            <div class="card bill-preview" id="bill-preview-card">
-                <div class="bill-header">
-                    <div class="logos">
-                        <div class="logo-box placeholder-logo" style="width: 100px; height: 100px; background: #333; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; border-radius: 4px;">(Logo) DAAN</div>
-                        <div class="logo-box placeholder-logo" style="width: 250px; height: 60px; background: #444; color: white; display: flex; align-items: center; justify-content: center; font-size: 0.9rem; border-radius: 4px; margin-left: 1rem;">DELHI PUBLIC SCHOOL NACHARAM</div>
-                    </div>
-                    <div class="bill-meta" style="text-align: right;">
-                        <p><strong>Date Issued:</strong> <br><span id="prev-date">10 January 2024</span></p>
-                    </div>
-                </div>
-                
-                <div class="bill-title-area" style="display: flex; justify-content: space-between; align-items: center; margin: 2rem 0;">
-                    <div>
-                        <p><strong>Invoice No:</strong></p>
-                        <p id="prev-invoice-no">#000001</p>
-                    </div>
-                    <h1 class="invoice-title" style="letter-spacing: 0.5em; font-size: 2.5rem; font-weight: 300;">IN VO IC E</h1>
-                    <div style="text-align: right;">
-                        <p><strong>Issued to:</strong></p>
-                        <p id="prev-customer">Claudia Alves</p>
-                    </div>
-                </div>
-
-                <table class="bill-table" id="prev-items-table" style="width: 100%; border-collapse: collapse; margin-bottom: 2rem;">
-                    <thead>
-                        <tr style="background: #f1f5f9; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1;">
-                            <th style="padding: 1rem; text-align: left;">NO</th>
-                            <th style="padding: 1rem; text-align: left;">DESCRIPTION</th>
-                            <th style="padding: 1rem; text-align: right;">QTY</th>
-                            <th style="padding: 1rem; text-align: right;">PRICE</th>
-                            <th style="padding: 1rem; text-align: right;">SUBTOTAL</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <!-- Items -->
-                    </tbody>
-                </table>
-                
-                <div class="bill-footer" style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #cbd5e1; padding-top: 1rem;">
-                    <div class="bill-note">
-                        <p><strong>Note:</strong></p>
-                        <p id="prev-note">Cash / UPI</p>
-                    </div>
-                    <div class="bill-total" style="text-align: right;">
-                        <span style="font-weight: bold; margin-right: 2rem;">GRAND TOTAL</span>
-                        <span id="prev-grand-total" style="font-weight: bold; font-size: 1.2rem;">₹ 0.00</span>
-                    </div>
-                </div>
-                <div style="border-bottom: 1px solid #cbd5e1; margin-top: 1rem;"></div>
-            </div>
-        </div>
-    </div>
-  </template>
-
-  <!-- Bill History Template -->
-  <template id="tpl-bill-history">
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
-        <h2>Bill History</h2>
-        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
-          <input type="text" id="bill-search" placeholder="🔍 Search product, customer, invoice…" autocomplete="off" style="padding:0.5rem 0.75rem; background:var(--bg-primary); border:1px solid var(--border); border-radius:var(--radius-md); color:var(--text-primary); font-family:inherit; font-size:14px; min-width:220px;">
-          <select id="bill-product-filter" class="custom-select" style="padding:0.5rem; font-size:14px; min-width:180px;">
-            <option value="">All Products</option>
+        <div class="form-group">
+          <label>Payment Mode</label>
+          <select id="edit-bill-note">
+            <option value="Cash">Cash → Cash A/c</option>
+            <option value="UPI">UPI → Bank / UPI A/c</option>
+            <option value="Credit">Credit → Accounts Receivable</option>
           </select>
-          <button id="resequence-bills-btn" class="btn btn-secondary" title="Auto-resequence all invoices in clean sequential order"><i data-lucide="refresh-cw"></i> Fix & Resequence</button>
-          <button id="import-bills-btn" class="btn btn-secondary"><i data-lucide="upload"></i> Import JSON</button>
-          <input type="file" id="import-bills-input" accept=".json" style="display: none;">
-          <button id="export-bills-btn" class="btn btn-secondary"><i data-lucide="download"></i> Export CSV</button>
         </div>
       </div>
-      <div id="bill-filter-summary" style="display:none; margin-bottom:0.75rem; font-size:0.875rem; color:var(--text-primary); background:rgba(59,130,246,0.12); padding:0.5rem 0.85rem; border-radius:var(--radius-md); border:1px solid rgba(59,130,246,0.25); justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;"></div>
+      <div class="form-group">
+        <label>Customer Name</label>
+        <input type="text" id="edit-bill-customer" placeholder="Walk-in Customer">
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:0.5rem 0;">
+        <h4>Line Items <span class="text-muted" style="font-weight:400;font-size:0.76rem;">(edit Name, Consignor, Cost, Sale Price, Qty, or Comm %)</span></h4>
+        <button type="button" class="btn btn-secondary btn-sm" id="edit-bill-add-row-btn"><i data-lucide="plus"></i> Add Item</button>
+      </div>
+      <div class="table-container" id="edit-bill-items-wrap"></div>
+
+      <div class="form-row-3" style="margin-top:0.85rem;background:var(--bg-subtle);padding:0.7rem 0.9rem;border-radius:var(--radius-md);border:1px solid var(--border);">
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Gross Bill Total <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700" style="font-size:1.05rem;" id="edit-bill-total-lbl">₹ 0.00</div>
+        </div>
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Consignor Payable <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700 text-warning" style="font-size:1.05rem;" id="edit-bill-cost-lbl">₹ 0.00</div>
+        </div>
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Commission Earned <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700 text-success" style="font-size:1.05rem;" id="edit-bill-comm-lbl">₹ 0.00</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger-ghost" id="edit-bill-delete-btn"><i data-lucide="trash-2"></i> Delete Invoice</button>
+        <div style="display:flex;gap:0.5rem;">
+          <button type="button" class="btn btn-secondary modal-close" data-close="edit-bill-modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="edit-bill-save-btn"><i data-lucide="save"></i> Save &amp; Re-Tally</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compound Journal Voucher Modal -->
+  <div id="journal-modal" class="modal">
+    <div class="modal-content wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="journal-modal-title">Journal Voucher</h3>
+          <p class="text-muted" style="font-size:0.78rem;">Full multi-line compound double-entry editor. Total Debit must equal Total Credit.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon modal-close" data-close="journal-modal">✕</button>
+      </div>
+      <input type="hidden" id="j-edit-id">
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="j-date">
+        </div>
+        <div class="form-group">
+          <label>Reference / Invoice No (optional)</label>
+          <input type="text" id="j-ref" placeholder="e.g. #000431 or JV-001">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Narration / Description</label>
+        <input type="text" id="j-desc" placeholder="e.g. Paid printing charges for banners">
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:0.5rem 0;">
+        <h4>Journal Lines (Dr / Cr)</h4>
+        <div style="display:flex;gap:0.4rem;">
+          <button type="button" class="btn btn-secondary btn-sm" id="j-add-dr-btn"><i data-lucide="plus"></i> Add Dr Line</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="j-add-cr-btn"><i data-lucide="plus"></i> Add Cr Line</button>
+        </div>
+      </div>
+      <div class="table-container" id="j-lines-wrap"></div>
+
+      <div class="form-row-3" style="margin-top:0.85rem;background:var(--bg-subtle);padding:0.7rem 0.9rem;border-radius:var(--radius-md);border:1px solid var(--border);">
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Total Debit <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700 text-success" style="font-size:1.05rem;" id="j-sum-dr">₹ 0.00</div>
+        </div>
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Total Credit <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700 text-accent" style="font-size:1.05rem;" id="j-sum-cr">₹ 0.00</div>
+        </div>
+        <div>
+          <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Difference <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="mono fw-700" style="font-size:1.05rem;" id="j-sum-diff">₹ 0.00</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger-ghost" id="j-delete-btn" style="display:none;"><i data-lucide="trash-2"></i> Delete Voucher</button>
+        <div style="display:flex;gap:0.5rem;margin-left:auto;">
+          <button type="button" class="btn btn-secondary modal-close" data-close="journal-modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="j-save-btn"><i data-lucide="save"></i> Post &amp; Re-Tally</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory Product Modal -->
+  <div id="inventory-modal" class="modal">
+    <div class="modal-content narrow">
+      <div class="modal-header">
+        <h3 id="inv-modal-title">Add Product</h3>
+        <button type="button" class="btn btn-ghost btn-icon modal-close" data-close="inventory-modal">✕</button>
+      </div>
+      <input type="hidden" id="inv-edit-id">
+      <div class="form-group">
+        <label>Product Name <span class="required">*</span></label>
+        <input type="text" id="inv-name" placeholder="e.g. Millionaire brownie">
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label>Consignor Name</label>
+          <input type="text" id="inv-consignor" placeholder="e.g. Ravi Traders">
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="inv-category" placeholder="e.g. Food, Crafts">
+        </div>
+      </div>
+      <div class="form-row-3">
+        <div class="form-group">
+          <label>Stock Qty <span class="required">*</span></label>
+          <input type="number" id="inv-qty" min="0" step="1" value="1">
+        </div>
+        <div class="form-group">
+          <label>Base / Cost (₹) <span class="required">*</span></label>
+          <input type="number" id="inv-price" min="0" step="0.01" placeholder="100">
+        </div>
+        <div class="form-group">
+          <label>Comm % (opt)</label>
+          <input type="number" id="inv-comm-pct" min="0" max="100" step="0.1" placeholder="20">
+        </div>
+      </div>
+      <div style="background:var(--bg-subtle);padding:0.65rem 0.85rem;border-radius:var(--radius-md);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:0.78rem;color:var(--text-secondary);font-weight:600;">Stock Valuation <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></span>
+        <span class="mono fw-700" id="inv-modal-val">₹ 0.00</span>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-close" data-close="inventory-modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="inv-save-btn"><i data-lucide="save"></i> Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Rename / Reclassify Modal -->
+  <div id="account-modal" class="modal">
+    <div class="modal-content narrow">
+      <div class="modal-header">
+        <h3>Edit Account Properties</h3>
+        <button type="button" class="btn btn-ghost btn-icon modal-close" data-close="account-modal">✕</button>
+      </div>
+      <input type="hidden" id="acc-old-name">
+      <div class="form-group">
+        <label>Account Name (updates across ALL journal &amp; ledger entries)</label>
+        <input type="text" id="acc-new-name">
+      </div>
+      <div class="form-group">
+        <label>Accounting Classification</label>
+        <select id="acc-new-type">
+          <option value="asset">Asset (Balance Sheet — Dr normal)</option>
+          <option value="liability">Liability (Balance Sheet — Cr normal)</option>
+          <option value="equity">Owner's Equity (Balance Sheet — Cr normal)</option>
+          <option value="income">Income / Revenue (P&amp;L — Cr normal)</option>
+          <option value="expense">Expense (P&amp;L — Dr normal)</option>
+        </select>
+      </div>
+      <small class="hint">Changing an account's classification immediately updates Trial Balance, Income Statement (P&amp;L), and Balance Sheet while keeping the books balanced.</small>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary modal-close" data-close="account-modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="acc-save-btn"><i data-lucide="save"></i> Update Account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Datalist of accounts for autocomplete -->
+  <datalist id="accounts-datalist"></datalist>
+  <datalist id="consignors-datalist"></datalist>
+
+  <!-- ==================== VIEW TEMPLATES ==================== -->
+
+  <!-- 1. DASHBOARD -->
+  <template id="tpl-dashboard">
+    <div id="dash-tally-banner"></div>
+    <div class="kpi-grid">
+      <div class="kpi-card clickable" data-nav="cash-book">
+        <div class="kpi-icon" style="background:var(--success-soft);color:var(--success);"><i data-lucide="wallet"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Cash + Bank Balance</div>
+          <div class="kpi-value" id="dash-total-liquid">₹ 0.00</div>
+          <div class="kpi-sub" id="dash-liquid-breakdown">Cash: ₹ 0 | Bank/UPI: ₹ 0</div>
+        </div>
+      </div>
+      <div class="kpi-card clickable" data-nav="financial-statements">
+        <div class="kpi-icon" style="background:var(--teal-soft);color:var(--teal);"><i data-lucide="trending-up"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Net Profit / (Loss)</div>
+          <div class="kpi-value" id="dash-net-profit">₹ 0.00</div>
+          <div class="kpi-sub" id="dash-profit-sub">Commission minus Expenses</div>
+        </div>
+      </div>
+      <div class="kpi-card clickable" data-nav="consignors">
+        <div class="kpi-icon" style="background:var(--warning-soft);color:var(--warning);"><i data-lucide="users"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Consignor Payable</div>
+          <div class="kpi-value" id="dash-consignor-payable">₹ 0.00</div>
+          <div class="kpi-sub" id="dash-ar-sub">Receivables (Credit): ₹ 0</div>
+        </div>
+      </div>
+      <div class="kpi-card clickable" data-nav="bill-history">
+        <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);"><i data-lucide="receipt"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Total Gross Sales</div>
+          <div class="kpi-value" id="dash-gross-sales">₹ 0.00</div>
+          <div class="kpi-sub" id="dash-counts-sub">0 bills · 0 vouchers</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Sales &amp; Collection Breakdown</h3>
+            <p>Live totals across payment modes &amp; P&amp;L</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" data-nav="financial-statements">Full Statements</button>
+        </div>
+        <div id="dash-bars"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Cross-Book Tally Snapshot</h3>
+            <p>Live double-entry integrity checks</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" data-nav="reconcile">Audit Center</button>
+        </div>
+        <div id="dash-tally-mini"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Recent Journal Activity</h3>
+          <p>Click any row to edit its underlying voucher</p>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-secondary btn-sm" data-nav="journal">Open Day Book</button>
+          <button class="btn btn-primary btn-sm" id="dash-new-jv-btn"><i data-lucide="plus"></i> New Entry</button>
+        </div>
+      </div>
       <div class="table-container">
-        <table class="data-table" id="bill-history-table">
+        <table class="data-table" id="dash-recent-table">
           <thead>
             <tr>
-              <th>Invoice No</th>
               <th>Date</th>
-              <th>Customer</th>
-              <th>Items</th>
-              <th>Payment</th>
-              <th style="text-align:right;">Total</th>
-              <th>Actions</th>
+              <th>Voucher / Narration</th>
+              <th>Accounts (Dr / Cr)</th>
+              <th class="num">Amount</th>
+              <th class="text-center">Action</th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
-      <p id="bill-history-empty" style="text-align:center; color:var(--text-secondary); padding:2rem; display:none;">No bills found.</p>
+    </div>
+  </template>
 
-      <!-- Edit Bill Modal -->
-      <div id="edit-bill-modal" class="modal" style="display: none;">
-          <div class="modal-content card" style="max-width: 520px; margin: 4% auto;">
-              <h3 id="edit-bill-title">Edit Invoice</h3>
-              <input type="hidden" id="edit-bill-id" value="">
-              
-              <div class="split-layout" style="margin-top: 1rem;">
-                  <div class="form-group">
-                      <label>Invoice No</label>
-                      <input type="text" id="edit-bill-no" readonly style="background-color: var(--bg-tertiary); cursor: not-allowed;">
-                  </div>
-                  <div class="form-group">
-                      <label>Date</label>
-                      <input type="date" id="edit-bill-date">
-                  </div>
-              </div>
+  <!-- 2. AUDIT & RECONCILIATION CENTER -->
+  <template id="tpl-reconcile">
+    <div id="rec-hero-banner"></div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--success-soft);color:var(--success);"><i data-lucide="check-circle-2"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Checks Passing</div>
+          <div class="kpi-value" id="rec-pass-count">0 / 0</div>
+          <div class="kpi-sub">Cross-book equations</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--warning-soft);color:var(--warning);"><i data-lucide="alert-triangle"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Active Warnings</div>
+          <div class="kpi-value" id="rec-warn-count">0</div>
+          <div class="kpi-sub">Orphans / below-cost sales</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);"><i data-lucide="sparkles"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Auto-Corrections</div>
+          <div class="kpi-value" id="rec-fix-count">0</div>
+          <div class="kpi-sub">Self-healed entries</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--purple-soft);color:var(--purple);"><i data-lucide="scale"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Balance Sheet Diff</div>
+          <div class="kpi-value" id="rec-bs-diff">₹ 0.00</div>
+          <div class="kpi-sub">Assets − (Liab + Equity)</div>
+        </div>
+      </div>
+    </div>
 
-              <div class="form-group">
-                  <label>Customer Name</label>
-                  <input type="text" id="edit-bill-customer" placeholder="Customer Name" autocomplete="off">
-              </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Cross-Book Tally Verification Matrix</h3>
+          <p>Proves every book agrees with every other book automatically</p>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-success" id="rec-auto-fix-all-btn"><i data-lucide="wand-2"></i> Auto-Correct All Mismatches</button>
+          <button class="btn btn-secondary" id="rec-reconstruct-orphans-btn"><i data-lucide="link"></i> Reconstruct Missing POS Bills</button>
+        </div>
+      </div>
+      <div id="rec-matrix"></div>
+    </div>
 
-              <div class="form-group">
-                  <label>Payment Method</label>
-                  <select id="edit-bill-payment" class="custom-select">
-                      <option value="Cash">Cash</option>
-                      <option value="UPI">UPI</option>
-                  </select>
-              </div>
-
-              <div class="form-group">
-                  <label>Bill Items (Edit Qty or Price)</label>
-                  <div id="edit-bill-items-list" style="max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0.5rem; background: var(--bg-primary);">
-                      <!-- Dynamically rendered editable items -->
-                  </div>
-              </div>
-
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; padding: 0.75rem; background: var(--bg-tertiary); border-radius: var(--radius-md);">
-                  <span style="font-weight: 600;">Updated Total:</span>
-                  <span id="edit-bill-total-display" style="color: var(--accent); font-size: 1.25rem; font-weight: bold;">₹ 0.00</span>
-              </div>
-
-              <div class="actions" style="margin-top: 1.5rem; justify-content: flex-end; display: flex; gap: 1rem;">
-                  <button id="edit-bill-cancel-btn" class="btn btn-secondary">Cancel</button>
-                  <button id="edit-bill-save-btn" class="btn btn-primary">Save Invoice</button>
-              </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Flagged Data Anomalies</h3>
+            <p>Orphan entries, below-cost discounts, duplicate numbers &amp; splits</p>
           </div>
+        </div>
+        <div id="rec-anomalies" style="max-height:420px;overflow-y:auto;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Self-Correction &amp; Activity Log</h3>
+            <p>Every automatic fix &amp; manual edit with full audit trail</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="rec-clear-log-btn">Clear Log</button>
+        </div>
+        <div id="rec-log" style="max-height:420px;overflow-y:auto;"></div>
       </div>
     </div>
   </template>
 
-  <!-- More templates to be added as we go (Journal, Cash book, Ledger etc.) -->
-  <template id="tpl-journal">
-      <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.5rem;">
-            <h2>Journal Entries</h2>
-            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                <input type="text" id="journal-search" placeholder="🔍 Search account, invoice, desc…" autocomplete="off" style="padding:0.5rem 0.75rem; background:var(--bg-primary); border:1px solid var(--border); border-radius:var(--radius-md); color:var(--text-primary); font-family:inherit; font-size:14px; min-width:220px;">
-                <button id="export-journal-btn" class="btn btn-secondary"><i data-lucide="download"></i> Export Excel</button>
-                <button id="new-journal-btn" class="btn btn-primary"><i data-lucide="plus"></i> New Entry</button>
-            </div>
-        </div>
-        <div class="table-container">
-            <table class="data-table" id="journal-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Account</th>
-                        <th>Description</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
-                        <th>Action</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+  <!-- 3. INVENTORY -->
+  <template id="tpl-inventory">
+    <div class="kpi-grid kpi-grid-3">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);"><i data-lucide="package"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Active SKUs</div>
+          <div class="kpi-value" id="inv-kpi-skus">0</div>
+          <div class="kpi-sub">Total product lines</div>
         </div>
       </div>
-      <!-- Modal for new entry -->
-      <div id="journal-modal" class="modal" style="display: none;">
-              <div class="modal-content card" style="max-width: 600px; margin: 10% auto;">
-              <h3 id="journal-modal-title">New Journal Entry</h3>
-              <input type="hidden" id="j-edit-id" value="">
-              <div class="form-group">
-                  <label>Date</label>
-                  <input type="date" id="j-date">
-              </div>
-              <div class="form-group">
-                  <label>Description (Narration)</label>
-                  <input type="text" id="j-desc">
-              </div>
-              <div class="j-split-layout">
-                  <div class="j-col">
-                      <h4>Debit</h4>
-                      <div class="form-group">
-                          <label>Account</label>
-                          <input type="text" id="j-debit-acc" placeholder="e.g. Cash, Rent">
-                      </div>
-                      <div class="form-group">
-                          <label>Amount (₹)</label>
-                          <input type="number" id="j-debit-amt" min="0" step="0.01">
-                      </div>
-                  </div>
-                  <div class="j-col">
-                      <h4>Credit</h4>
-                      <div class="form-group">
-                          <label>Account</label>
-                          <input type="text" id="j-credit-acc" placeholder="e.g. Sales, Capital">
-                      </div>
-                      <div class="form-group">
-                          <label>Amount (₹)</label>
-                          <input type="number" id="j-credit-amt" min="0" step="0.01">
-                      </div>
-                  </div>
-              </div>
-              <div class="actions" style="margin-top: 1rem; justify-content: flex-end; display: flex; gap: 1rem;">
-                  <button id="j-cancel-btn" class="btn btn-secondary">Cancel</button>
-                  <button id="j-save-btn" class="btn btn-primary">Save Entry</button>
-              </div>
-          </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--teal-soft);color:var(--teal);"><i data-lucide="boxes"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Units In Stock</div>
+          <div class="kpi-value" id="inv-kpi-units">0</div>
+          <div class="kpi-sub">Sum of quantities</div>
+        </div>
       </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--purple-soft);color:var(--purple);"><i data-lucide="indian-rupee"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Stock Valuation <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="inv-kpi-val">₹ 0.00</div>
+          <div class="kpi-sub">Cost value of remaining stock</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Inventory Master</h3>
+          <p>Click any cell (Name, Consignor, Category, Qty, Price, Comm %) to edit inline. Stock Value auto-calculates.</p>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="inv-search" class="control-input compact" placeholder="Search products or consignor…">
+          <button id="inv-export-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
+          <button id="new-item-btn" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> Add Product</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="inventory-table">
+          <thead>
+            <tr>
+              <th>Product Name ✎</th>
+              <th>Consignor ✎</th>
+              <th>Category ✎</th>
+              <th class="num">Qty ✎</th>
+              <th class="num">Base Cost (₹) ✎</th>
+              <th class="num">Comm % ✎</th>
+              <th class="num">Stock Value 🔒</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3"><strong>TOTAL INVENTORY</strong></td>
+              <td class="num" id="inv-foot-qty">0</td>
+              <td></td>
+              <td></td>
+              <td class="num" id="inv-foot-val">₹ 0.00</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
   </template>
 
+  <!-- 4. POS / BILLING -->
+  <template id="tpl-pos">
+    <div class="grid-pos">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Create Sales Invoice (POS)</h3>
+            <p>All fields editable — invoice totals, stock, journal, ledger &amp; statements auto-post &amp; tally</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="pos-reset-btn">Clear</button>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label>Invoice No</label>
+            <input type="text" id="pos-no" placeholder="#000431">
+          </div>
+          <div class="form-group">
+            <label>Issue Date</label>
+            <input type="date" id="pos-date">
+          </div>
+          <div class="form-group">
+            <label>Issue Time</label>
+            <input type="text" id="pos-time" placeholder="10:30 AM">
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Customer Name</label>
+            <input type="text" id="pos-customer" placeholder="Walk-in Customer" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Payment Mode</label>
+            <select id="pos-note">
+              <option value="Cash">Cash → Cash A/c</option>
+              <option value="UPI">UPI → Bank / UPI A/c</option>
+              <option value="Credit">Credit → Accounts Receivable A/c</option>
+            </select>
+          </div>
+        </div>
+
+        <h4 style="margin:0.85rem 0 0.5rem;padding-top:0.75rem;border-top:1px solid var(--border);">Add Line Item</h4>
+        <div class="pos-add-grid">
+          <div class="form-group pos-dropdown-wrap" style="margin-bottom:0;">
+            <label>Product (Inventory or Custom)</label>
+            <input type="text" id="pos-product-input" placeholder="Search product…" autocomplete="off">
+            <div id="pos-product-dropdown" class="pos-dropdown" style="display:none;"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Qty</label>
+            <input type="number" id="pos-qty" min="1" step="1" value="1">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Cost (₹)</label>
+            <input type="number" id="pos-cost-price" min="0" step="0.01" placeholder="Base">
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>Sale (₹)</label>
+            <input type="number" id="pos-sale-price" min="0" step="0.01" placeholder="Price">
+          </div>
+          <button type="button" id="pos-add-item-btn" class="btn btn-secondary"><i data-lucide="plus"></i> Add</button>
+        </div>
+
+        <div id="pos-items-container" style="margin-top:1rem;"></div>
+
+        <div style="display:flex;gap:0.6rem;margin-top:1.25rem;">
+          <button type="button" id="generate-bill-btn" class="btn btn-primary" style="flex:1.2;padding:0.65rem;"><i data-lucide="printer"></i> Post, Print &amp; Tally</button>
+          <button type="button" id="save-history-btn" class="btn btn-secondary" style="flex:1;padding:0.65rem;"><i data-lucide="save"></i> Post &amp; Tally Only</button>
+        </div>
+      </div>
+
+      <!-- Live Invoice Preview -->
+      <div class="card">
+        <div class="card-header">
+          <h3>Live Invoice &amp; Auto-Posting Preview</h3>
+          <span class="badge badge-teal">Double-Entry Ready</span>
+        </div>
+        <div class="invoice-paper" id="pos-live-preview">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:0.75rem;">
+            <div>
+              <h2 style="color:#0f172a;font-size:1.15rem;" id="lp-biz">UdaanPro</h2>
+              <p style="font-size:0.74rem;color:#64748b;" id="lp-org">Delhi Public School Nacharam</p>
+            </div>
+            <div style="text-align:right;font-size:0.76rem;color:#475569;">
+              <div><strong>INVOICE</strong> <span id="lp-no" class="mono">#000001</span></div>
+              <div id="lp-date">—</div>
+            </div>
+          </div>
+          <div style="margin:0.7rem 0;font-size:0.8rem;">
+            <span style="color:#64748b;">Bill To:</span> <strong id="lp-customer">Walk-in Customer</strong>
+            &nbsp;·&nbsp; <span style="color:#64748b;">Mode:</span> <strong id="lp-mode">Cash</strong>
+          </div>
+          <table>
+            <thead>
+              <tr><th>#</th><th>Item</th><th style="text-align:right;">Qty</th><th style="text-align:right;">Rate</th><th style="text-align:right;">Amt</th></tr>
+            </thead>
+            <tbody id="lp-items">
+              <tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:1rem;">Add items to preview invoice</td></tr>
+            </tbody>
+          </table>
+          <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #cbd5e1;padding-top:0.65rem;">
+            <span style="font-size:0.74rem;color:#64748b;">Grand Total <span style="font-size:0.66rem;">(Auto)</span></span>
+            <strong class="mono" style="font-size:1.15rem;color:#0f172a;" id="lp-total">₹ 0.00</strong>
+          </div>
+        </div>
+        <div style="margin-top:0.85rem;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-md);padding:0.75rem;">
+          <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.4rem;">Journal Entry That Will Auto-Post</div>
+          <div id="lp-journal-preview" class="mono" style="font-size:0.78rem;color:var(--text-secondary);">Waiting for items…</div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- 5. BILL REGISTER (BILL HISTORY) -->
+  <template id="tpl-bill-history">
+    <div class="kpi-grid kpi-grid-3">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);"><i data-lucide="file-text"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Filtered Bills</div>
+          <div class="kpi-value" id="bh-kpi-count">0</div>
+          <div class="kpi-sub">Total invoices in view</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--success-soft);color:var(--success);"><i data-lucide="indian-rupee"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Gross Sales Total <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="bh-kpi-gross">₹ 0.00</div>
+          <div class="kpi-sub">Matches linked journal Dr</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--teal-soft);color:var(--teal);"><i data-lucide="percent"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Commission Total <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="bh-kpi-comm">₹ 0.00</div>
+          <div class="kpi-sub">Auto-calculated split</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Sales Bill Register</h3>
+          <p>Click any Customer, Date, or Payment Mode to edit inline — or click Edit to modify every line item. Totals stay locked &amp; synced.</p>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="bill-search" class="control-input compact" placeholder="Search invoice, customer, item…">
+          <select id="bill-date-filter" class="control-input compact"><option value="all">All Dates</option></select>
+          <select id="bill-pay-filter" class="control-input compact">
+            <option value="all">All Modes</option>
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI</option>
+            <option value="Credit">Credit</option>
+          </select>
+          <button id="export-bills-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
+          <button id="sync-bills-file-btn" class="btn btn-secondary btn-sm"><i data-lucide="upload"></i> Merge JSON</button>
+          <input type="file" id="sync-file-input" accept=".json" style="display:none;">
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="bill-history-table">
+          <thead>
+            <tr>
+              <th>Invoice ✎</th>
+              <th>Date ✎ / Time</th>
+              <th>Customer ✎</th>
+              <th>Items</th>
+              <th>Payment ✎</th>
+              <th class="num">Gross Total 🔒</th>
+              <th class="num">Commission 🔒</th>
+              <th class="text-center">Sync</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="bill-pagination" class="pagination"></div>
+    </div>
+  </template>
+
+  <!-- 6. CASH & BANK BOOK (TWO-COLUMN) -->
+  <template id="tpl-cash-book">
+    <div class="kpi-grid kpi-grid-3">
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--success-soft);color:var(--success);"><i data-lucide="banknote"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Closing Cash in Hand <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="cb-cash-bal">₹ 0.00</div>
+          <div class="kpi-sub">Matches Cash A/c Ledger &amp; BS</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--accent-soft);color:var(--accent);"><i data-lucide="smartphone"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Closing Bank / UPI <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="cb-bank-bal">₹ 0.00</div>
+          <div class="kpi-sub">Matches Bank / UPI Ledger &amp; BS</div>
+        </div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon" style="background:var(--teal-soft);color:var(--teal);"><i data-lucide="wallet"></i></div>
+        <div class="kpi-info">
+          <div class="kpi-label">Combined Liquid Balance <span class="lock-badge"><i data-lucide="lock"></i> Auto</span></div>
+          <div class="kpi-value" id="cb-total-bal">₹ 0.00</div>
+          <div class="kpi-sub" id="cb-tally-sub">Cash + Bank / UPI</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Double-Column Cash &amp; Bank Book</h3>
+          <p>Click any Date, Narration, or Amount cell to edit the underlying voucher — running &amp; closing balances auto-recompute.</p>
+        </div>
+        <div class="toolbar">
+          <select id="cb-date-filter" class="control-input compact"><option value="all">All Dates</option></select>
+          <select id="cb-mode-filter" class="control-input compact">
+            <option value="all">Cash + Bank/UPI</option>
+            <option value="Cash A/c">Cash Only</option>
+            <option value="Bank / UPI A/c">Bank / UPI Only</option>
+          </select>
+          <button id="cb-new-receipt-btn" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> New Receipt / Payment</button>
+          <button id="cb-export-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="cash-book-table">
+          <thead>
+            <tr>
+              <th>Date ✎</th>
+              <th>Account / Mode</th>
+              <th>Particulars ✎</th>
+              <th class="num">Receipts (Dr) ✎</th>
+              <th class="num">Payments (Cr) ✎</th>
+              <th class="num">Cash Bal 🔒</th>
+              <th class="num">Bank/UPI Bal 🔒</th>
+              <th class="text-center">Edit</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3"><strong>TOTALS / CLOSING BALANCE</strong></td>
+              <td class="num" id="cb-foot-in">₹ 0.00</td>
+              <td class="num" id="cb-foot-out">₹ 0.00</td>
+              <td class="num" id="cb-foot-cash">₹ 0.00</td>
+              <td class="num" id="cb-foot-bank">₹ 0.00</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="cb-pagination" class="pagination"></div>
+    </div>
+  </template>
+
+  <!-- 7. DAY BOOK / JOURNAL -->
+  <template id="tpl-journal">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>General Journal (Day Book)</h3>
+          <p>Compound double-entry vouchers. Click Date or Narration to edit inline, or Edit to modify every Dr/Cr line.</p>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="journal-search" class="control-input compact" placeholder="Search narration or account…">
+          <select id="journal-date-filter" class="control-input compact"><option value="all">All Dates</option></select>
+          <select id="journal-type-filter" class="control-input compact">
+            <option value="all">All Entries</option>
+            <option value="sale">Sales Vouchers</option>
+            <option value="manual">Manual / Expenses</option>
+            <option value="orphan">Orphan / Unlinked</option>
+            <option value="unbalanced">Unbalanced Only</option>
+          </select>
+          <button id="export-journal-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
+          <button id="new-journal-btn" class="btn btn-primary btn-sm"><i data-lucide="plus"></i> New Voucher</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="journal-table">
+          <thead>
+            <tr>
+              <th>Date ✎</th>
+              <th>Accounts (Dr / To Cr)</th>
+              <th>Narration ✎</th>
+              <th class="num">Debit (₹) 🔒</th>
+              <th class="num">Credit (₹) 🔒</th>
+              <th class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3"><strong id="journal-foot-label">FILTERED TOTALS (Σ Dr = Σ Cr)</strong></td>
+              <td class="num" id="journal-foot-dr">₹ 0.00</td>
+              <td class="num" id="journal-foot-cr">₹ 0.00</td>
+              <td class="text-center" id="journal-foot-status"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="journal-pagination" class="pagination"></div>
+    </div>
+  </template>
+
+  <!-- 8. GENERAL LEDGER -->
   <template id="tpl-ledger">
     <div class="card">
-        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem;">
-            <h2>Ledger Account:</h2>
-            <select id="ledger-acc-select" class="custom-select" style="max-width: 300px; padding: 0.5rem; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-primary);">
-                <option value="">Select Account...</option>
-            </select>
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>General Ledger</h3>
+          <p>View any account in Running Balance or classic T-Account layout. Edit any entry right from here — all books re-tally.</p>
         </div>
-        <div class="table-container">
-            <table class="data-table" id="ledger-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Particulars</th>
-                        <th>Debit</th>
-                        <th>Credit</th>
-                        <th>Balance</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
-        </div>
-    </div>
-  </template>
-
-  <template id="tpl-trial-balance">
-    <div class="card" style="max-width: 800px; margin: 0 auto;">
-        <h2 style="text-align: center; margin-bottom: 2rem;">Trial Balance</h2>
-        <div class="table-container">
-            <table class="data-table" id="tb-table">
-                <thead>
-                    <tr>
-                        <th>Account Name</th>
-                        <th style="text-align: right;">Debit Balance</th>
-                        <th style="text-align: right;">Credit Balance</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-                <tfoot>
-                    <tr class="total-row" style="background: var(--bg-tertiary);">
-                        <td><strong>Total</strong></td>
-                        <td style="text-align: right;" id="tb-total-debit"><strong>₹ 0.00</strong></td>
-                        <td style="text-align: right;" id="tb-total-credit"><strong>₹ 0.00</strong></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-  </template>
-
-  <template id="tpl-cash-book">
-      <div class="card">
-        <h2>Cash Book</h2>
-        <p class="text-muted" style="margin-bottom: 1.5rem;">All transactions affecting the 'Cash' account.</p>
-        <div class="table-container">
-            <table class="data-table" id="cash-book-table">
-                <thead>
-                    <tr>
-                        <th>Date</th>
-                        <th>Particulars</th>
-                        <th>Receipts (In)</th>
-                        <th>Payments (Out)</th>
-                        <th>Balance</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+        <div class="toolbar">
+          <select id="ledger-acc-select" class="control-input compact" style="min-width:240px;"></select>
+          <button id="ledger-edit-acc-btn" class="btn btn-secondary btn-sm" title="Rename or reclassify this account"><i data-lucide="pencil"></i> Account Props</button>
+          <div class="tabs">
+            <button type="button" class="tab-btn active" id="ledger-mode-running">Running</button>
+            <button type="button" class="tab-btn" id="ledger-mode-t">T-Account</button>
+          </div>
+          <button id="ledger-export-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
         </div>
       </div>
-  </template>
 
-  <template id="tpl-financial-statements">
-    <div class="fs-layout" style="display: flex; flex-direction: column; gap: 2rem;">
-        <div class="card">
-            <h2 style="text-align: center;">Income Statement (P&L)</h2>
-            <div class="table-container" style="margin-top: 1.5rem;">
-                <table class="data-table fs-table" id="is-table">
-                    <tbody></tbody>
-                </table>
-            </div>
-            <div class="fs-result" id="is-result" style="margin-top: 1rem; padding: 1rem; border-radius: var(--radius-md); text-align: center; font-weight: bold; font-size: 1.2rem; background: var(--bg-tertiary);">
-            </div>
-        </div>
-        <div class="card">
-            <h2 style="text-align: center;">Balance Sheet</h2>
-            <div class="table-container" style="margin-top: 1.5rem;">
-                <table class="data-table fs-table" id="bs-table">
-                    <tbody></tbody>
-                </table>
-            </div>
-            <div class="fs-result" id="bs-result" style="margin-top: 1rem; padding: 1rem; border-radius: var(--radius-md); text-align: center; font-weight: bold; font-size: 1.2rem; background: rgba(59, 130, 246, 0.1); color: var(--accent);">
-                Total Assets = Total Liabilities + Equity
-            </div>
-        </div>
+      <div id="ledger-summary-bar" style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:0.85rem;"></div>
+      <div id="ledger-body"></div>
     </div>
   </template>
 
-  <script type="module" src="app.js?v=22"></script>
+  <!-- 9. TRIAL BALANCE -->
+  <template id="tpl-trial-balance">
+    <div class="statement-paper" style="max-width:960px;margin:0 auto;">
+      <div class="statement-header">
+        <div class="org-name" id="tb-org-name">UdaanPro · Delhi Public School Nacharam</div>
+        <h2>Trial Balance</h2>
+        <div class="period-line" id="tb-period-line">As of All Dates (Cumulative)</div>
+      </div>
+      <div class="toolbar no-print" style="justify-content:space-between;margin-bottom:1rem;">
+        <div style="display:flex;gap:0.5rem;align-items:center;">
+          <label style="font-size:0.8rem;color:var(--text-secondary);font-weight:600;">As Of Date:</label>
+          <select id="tb-date-filter" class="control-input compact"><option value="all">All Dates (Latest)</option></select>
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+          <button class="btn btn-secondary btn-sm" id="tb-export-btn"><i data-lucide="download"></i> CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="tb-table">
+          <thead>
+            <tr>
+              <th>Account Name</th>
+              <th>Type (click to reclassify)</th>
+              <th class="num">Gross Dr</th>
+              <th class="num">Gross Cr</th>
+              <th class="num">Net Debit Bal 🔒</th>
+              <th class="num">Net Credit Bal 🔒</th>
+              <th class="text-center no-print">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr class="row-grand">
+              <td colspan="2"><strong>TRIAL BALANCE TOTALS</strong></td>
+              <td class="num" id="tb-gross-dr">₹ 0.00</td>
+              <td class="num" id="tb-gross-cr">₹ 0.00</td>
+              <td class="num" id="tb-total-debit">₹ 0.00</td>
+              <td class="num" id="tb-total-credit">₹ 0.00</td>
+              <td class="no-print"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="tb-status-bar" class="statement-footer-bar ok"></div>
+    </div>
+  </template>
+
+  <!-- 10. FINANCIAL STATEMENTS (P&L + BALANCE SHEET) -->
+  <template id="tpl-financial-statements">
+    <div class="toolbar no-print" style="justify-content:space-between;margin-bottom:1rem;">
+      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+        <label style="font-size:0.82rem;font-weight:600;color:var(--text-secondary);">Reporting Period:</label>
+        <select id="fs-date-filter" class="control-input compact"><option value="all">All Dates (Cumulative)</option></select>
+        <span class="text-muted" style="font-size:0.78rem;" id="fs-period-hint">P&amp;L shows selected period; Balance Sheet shows cumulative position as of that date so A = L + E always tallies.</span>
+      </div>
+      <div style="display:flex;gap:0.5rem;">
+        <div class="tabs">
+          <button type="button" class="tab-btn active" id="bs-layout-t">T-Format BS</button>
+          <button type="button" class="tab-btn" id="bs-layout-v">Vertical BS</button>
+        </div>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()"><i data-lucide="printer"></i> Print Statements</button>
+      </div>
+    </div>
+
+    <div class="statement-paper" style="margin-bottom:1.25rem;">
+      <div class="statement-header">
+        <div class="org-name" id="is-org-name">UdaanPro · Delhi Public School Nacharam</div>
+        <h2>Statement of Profit &amp; Loss (Income Statement)</h2>
+        <div class="period-line" id="is-period-line">Commission-Based Consignment Model · All Dates</div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="is-table">
+          <thead>
+            <tr>
+              <th>Particulars</th>
+              <th class="num" style="width:180px;">Amount (₹)</th>
+              <th class="text-center no-print" style="width:90px;">Drill / Edit</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="is-result" class="statement-footer-bar ok"></div>
+    </div>
+
+    <div class="statement-paper">
+      <div class="statement-header">
+        <div class="org-name" id="bs-org-name">UdaanPro · Delhi Public School Nacharam</div>
+        <h2>Balance Sheet</h2>
+        <div class="period-line" id="bs-period-line">As of Latest Date</div>
+      </div>
+      <div id="bs-container"></div>
+      <div id="bs-result" class="statement-footer-bar ok"></div>
+    </div>
+  </template>
+
+  <!-- 11. CONSIGNOR SUMMARY -->
+  <template id="tpl-consignors">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Consignor Payable &amp; Settlement Statement</h3>
+          <p>Tracks Gross Sales, Commission Earned, and Net Payable owed back to each consignor (assign consignors inline in Inventory or Bills!)</p>
+        </div>
+        <div class="toolbar">
+          <button id="cons-export-btn" class="btn btn-secondary btn-sm"><i data-lucide="download"></i> CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="window.print()"><i data-lucide="printer"></i> Print</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table" id="consignors-table">
+          <thead>
+            <tr>
+              <th>Consignor</th>
+              <th class="num">Units Sold</th>
+              <th class="num">Gross Sales 🔒</th>
+              <th class="num">Commission Earned 🔒</th>
+              <th class="num">Payable to Consignor 🔒</th>
+              <th class="num">Unsold Stock Value 🔒</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr class="row-grand">
+              <td><strong>TOTAL (Tallies to Ledger)</strong></td>
+              <td class="num" id="cons-foot-units">0</td>
+              <td class="num" id="cons-foot-gross">₹ 0.00</td>
+              <td class="num" id="cons-foot-comm">₹ 0.00</td>
+              <td class="num" id="cons-foot-pay">₹ 0.00</td>
+              <td class="num" id="cons-foot-stock">₹ 0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div id="cons-tally-bar" class="statement-footer-bar ok"></div>
+    </div>
+  </template>
+
+  <!-- 12. SETTINGS & DATA -->
+  <template id="tpl-settings">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>Business &amp; Accounting Rules</h3>
+            <p>Customize organization header, commission rule &amp; auto-tally behavior</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Business Name</label>
+          <input type="text" id="set-biz-name" placeholder="UdaanPro">
+        </div>
+        <div class="form-group">
+          <label>Organization / Branch</label>
+          <input type="text" id="set-org-name" placeholder="Delhi Public School Nacharam">
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Default Commission Rate (%)</label>
+            <input type="number" id="set-comm-rate" min="0" max="100" step="0.5" value="20">
+          </div>
+          <div class="form-group">
+            <label>Self-Correcting Auto-Tally</label>
+            <select id="set-auto-reconcile">
+              <option value="true">Enabled (Always sync books)</option>
+              <option value="false">Manual Review Only</option>
+            </select>
+          </div>
+        </div>
+        <button id="save-biz-settings-btn" class="btn btn-primary"><i data-lucide="save"></i> Save Rules</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-title">
+            <h3>GitHub Repository Sync</h3>
+            <p>Optional live sync with your GitHub repository data.json</p>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Personal Access Token (PAT)</label>
+          <input type="password" id="gh-pat" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+          <small class="hint">Requires 'repo' scope. Stored locally in your browser only.</small>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label>Owner</label>
+            <input type="text" id="gh-owner" placeholder="Tanmay201010">
+          </div>
+          <div class="form-group">
+            <label>Repo</label>
+            <input type="text" id="gh-repo" placeholder="udaan">
+          </div>
+          <div class="form-group">
+            <label>File Path</label>
+            <input type="text" id="gh-path" placeholder="data.json">
+          </div>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+          <button id="save-settings-btn" class="btn btn-primary"><i data-lucide="cloud"></i> Save &amp; Test Sync</button>
+        </div>
+        <div id="settings-msg" style="margin-top:0.75rem;font-size:0.82rem;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-title">
+          <h3>Data Backup, Restore &amp; Official Repo Reset</h3>
+          <p>Current dataset sourced from <code>github.com/Tanmay201010/udaan</code> (<code>data.json</code>)</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+        <button id="export-full-json-btn" class="btn btn-secondary"><i data-lucide="download"></i> Export Full Backup (JSON)</button>
+        <button id="import-full-json-btn" class="btn btn-secondary"><i data-lucide="upload"></i> Import Backup (JSON)</button>
+        <input type="file" id="import-full-json-input" accept=".json" style="display:none;">
+        <button id="reset-repo-data-btn" class="btn btn-danger-ghost" style="border:1px solid var(--danger);"><i data-lucide="rotate-ccw"></i> Reset to Official GitHub Repo Data</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Official GitHub Repo Data Fallback (works even when opened directly via file://) -->
+  <script src="seed-data.js?v=30"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
-
