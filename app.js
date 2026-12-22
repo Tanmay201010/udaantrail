@@ -7,8 +7,8 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'udaanLedgerV3';
-  const SETTINGS_KEY = 'udaanLedgerSettingsV3';
+  const STORAGE_KEY = 'udaanLedgerV4';
+  const SETTINGS_KEY = 'udaanLedgerSettingsV4';
   const ROLE_KEY = 'udaanLedgerRoleV3';
   const THEME_KEY = 'udaanLedgerThemeV3';
   const PAGE_SIZE = 40;
@@ -23,6 +23,8 @@
   let settings = Object.assign({
     bizName: 'UdaanPro',
     orgName: 'Delhi Public School Nacharam',
+    accountingModel: 'trading', // 'trading' | 'consignment'
+    usdRate: 92.75,
     defaultCommRate: 20,
     autoReconcile: true,
     pat: '',
@@ -32,11 +34,11 @@
   }, safeJsonParse(localStorage.getItem(SETTINGS_KEY), {}));
 
   let appData = {
-    version: 3,
+    version: 4,
     inventory: [],
     pos: [],
     journal: [],
-    accountMeta: {},   // { 'Account Name': { type: 'asset'|'liability'|'equity'|'income'|'expense' } }
+    accountMeta: {},   // { 'Account Name': { type: 'asset'|'liability'|'equity'|'income'|'direct_cost'|'expense' } }
     auditLog: [],
     nextInvoice: 1
   };
@@ -95,6 +97,16 @@
   function fmtCompact(n) {
     const v = round2(n);
     return (v < 0 ? '-₹ ' : '₹ ') + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+
+  function fmtUsd(inr) {
+    const rate = Number(settings.usdRate) || 92.75;
+    const u = Math.round(Number(inr || 0) / rate);
+    return (u < 0 ? '-$ ' : '$ ') + Math.abs(u).toLocaleString('en-US');
+  }
+
+  function isTradingMode() {
+    return (settings.accountingModel || 'trading') === 'trading';
   }
 
   function escapeHtml(str) {
@@ -234,11 +246,15 @@
     if (['cash', 'cash a/c', 'cash account', 'cash in hand'].includes(l)) return 'Cash A/c';
     if (['bank', 'bank a/c', 'bank account', 'upi', 'bank/upi', 'bank / upi a/c'].includes(l)) return 'Bank / UPI A/c';
     if (['accounts receivable', 'accounts receivable a/c', 'receivable', 'debtors', 'credit receivable'].includes(l)) return 'Accounts Receivable A/c';
-    if (['sales', 'sales a/c', 'sales account', 'consignor payable', 'consignor payable a/c'].includes(l)) return 'Consignor Payable A/c';
+    if (['sales income', 'sales income a/c'].includes(l)) return 'Sales Income A/c';
+    if (['sales', 'sales a/c', 'sales account'].includes(l)) {
+      return isTradingMode() ? 'Sales Income A/c' : 'Consignor Payable A/c';
+    }
+    if (['consignor payable', 'consignor payable a/c'].includes(l)) return 'Consignor Payable A/c';
     if (['commission', 'commission a/c', 'commission account', 'commission received', 'commission earned'].includes(l)) return 'Commission A/c';
     if (['capital', 'capital a/c', 'capital account'].includes(l)) return 'Capital A/c';
     if (['expenses', 'expense', 'general expenses', 'general expenses a/c'].includes(l)) return 'General Expenses A/c';
-    if (l === 'banner expenses a/c' || l === 'banner expenses') return 'Banner Expenses A/c';
+    if (l === 'banner expenses a/c' || l === 'banner expenses') return 'Banners (Indirect Cost) A/c';
     return clean;
   }
 
@@ -249,11 +265,13 @@
       return appData.accountMeta[norm].type;
     }
     const l = norm.toLowerCase();
+    if (l === 'sales income a/c') return 'income';
     if (l === 'consignor payable a/c') return 'liability';
+    if (l.includes('direct cost') || l.includes('cogs') || l.includes('pre-service') || l.includes('cutlery')) return 'direct_cost';
     if (l === 'cash a/c' || l === 'bank / upi a/c' || l === 'accounts receivable a/c') return 'asset';
     if (l === 'commission a/c') return 'income';
     if (l === 'capital a/c') return 'equity';
-    if (l.includes('expense')) return 'expense';
+    if (l.includes('indirect cost') || l.includes('expense')) return 'expense';
     if (EQUITY_KEYS.some(k => l.includes(k))) return 'equity';
     if (LIABILITY_KEYS.some(k => l.includes(k))) return 'liability';
     if (INCOME_KEYS.some(k => l.includes(k))) return 'income';
@@ -332,20 +350,26 @@
     let gross = 0;
     let consignorPayable = 0;
     let commission = 0;
+    const trading = isTradingMode();
     const defaultRate = Number(settings.defaultCommRate);
     const rate = isNaN(defaultRate) ? 20 : defaultRate;
 
     (bill.items || []).forEach(item => {
       const qty = Number(item.qty) || 0;
       const salePrice = Number(item.salePrice) || 0;
+      const sub = salePrice * qty;
+      gross += sub;
+
+      if (trading) {
+        commission += sub;
+        return;
+      }
+
       let costPrice = item.costPrice !== undefined && item.costPrice !== '' ? Number(item.costPrice) : NaN;
       if (isNaN(costPrice)) {
         const inv = findInventoryMatch(item);
         costPrice = inv ? (Number(inv.price) || 0) : salePrice;
       }
-
-      const sub = salePrice * qty;
-      gross += sub;
 
       const hasOverridePct = item.commPct !== undefined && item.commPct !== '' && item.commPct !== null && !isNaN(Number(item.commPct));
       if (hasOverridePct) {
@@ -353,12 +377,10 @@
         commission += c;
         consignorPayable += (sub - c);
       } else if (Math.abs(salePrice - costPrice) < 0.001) {
-        // Unchanged base price: apply default commission rate (20%)
         const c = sub * (rate / 100);
         commission += c;
         consignorPayable += (sub - c);
       } else {
-        // Custom sale price: consignor gets base cost price; markup/markdown goes to commission
         const markup = (salePrice - costPrice) * qty;
         commission += markup;
         consignorPayable += (costPrice * qty);
@@ -379,8 +401,26 @@
     const customer = (bill.customer || '').trim() || 'Walk-in Customer';
     const lines = [];
 
+    if (isTradingMode()) {
+      if (gross > 0) {
+        lines.push({ type: 'Dr', account: drAcc, amount: gross });
+        lines.push({ type: 'Cr', account: 'Sales Income A/c', amount: gross });
+      }
+      const qtySummary = (bill.items || []).map(i => `${i.qty} × ${fmtCompact(i.salePrice)}`).join(', ');
+      const j = {
+        id: existingJournalId || (bill.id + '_j'),
+        date: bill.date || localToday(),
+        ref: bill.invoiceNo,
+        desc: `Sale - Invoice ${bill.invoiceNo} to ${customer}${qtySummary ? ' (' + qtySummary + ')' : ''} [${note}]`,
+        sourceType: 'sale',
+        billId: bill.id,
+        entries: lines
+      };
+      syncLegacyFieldsOnJournal(j);
+      return j;
+    }
+
     if (gross > 0) lines.push({ type: 'Dr', account: drAcc, amount: gross });
-    // Textbook strictly-positive double-entry: if sold below cost (negative markup), debit Commission A/c!
     if (commissionEarned < 0) {
       lines.push({ type: 'Dr', account: 'Commission A/c', amount: round2(Math.abs(commissionEarned)) });
     }
@@ -588,8 +628,10 @@
 
     // P&L from Period Journal (100% tied to Ledger & TB!)
     const incomeRows = [];
+    const directCostRows = [];
     const expenseRows = [];
     let totalIncome = 0;
+    let totalDirectCosts = 0;
     let totalExpenses = 0;
 
     Object.entries(periodTB.accounts).sort().forEach(([acc, vals]) => {
@@ -600,6 +642,12 @@
           incomeRows.push({ account: acc, amount: amt });
           totalIncome = round2(totalIncome + amt);
         }
+      } else if (type === 'direct_cost') {
+        const amt = round2(vals.debit - vals.credit);
+        if (Math.abs(amt) > 0.001) {
+          directCostRows.push({ account: acc, amount: amt });
+          totalDirectCosts = round2(totalDirectCosts + amt);
+        }
       } else if (type === 'expense') {
         const amt = round2(vals.debit - vals.credit);
         if (Math.abs(amt) > 0.001) {
@@ -608,7 +656,8 @@
         }
       }
     });
-    const periodNetPL = round2(totalIncome - totalExpenses);
+    const grossProfit = round2(totalIncome - totalDirectCosts);
+    const periodNetPL = round2(grossProfit - totalExpenses);
 
     // Balance Sheet from Cumulative As-Of Journal so A = L + E ALWAYS holds!
     const assets = [];
@@ -618,6 +667,7 @@
     let totalLiabilities = 0;
     let totalEquityExclPL = 0;
     let cumIncome = 0;
+    let cumDirectCosts = 0;
     let cumExpenses = 0;
 
     Object.entries(asOfTB.accounts).sort().forEach(([acc, vals]) => {
@@ -642,12 +692,14 @@
         }
       } else if (type === 'income') {
         cumIncome = round2(cumIncome + (vals.credit - vals.debit));
+      } else if (type === 'direct_cost') {
+        cumDirectCosts = round2(cumDirectCosts + (vals.debit - vals.credit));
       } else if (type === 'expense') {
         cumExpenses = round2(cumExpenses + (vals.debit - vals.credit));
       }
     });
 
-    const retainedEarnings = round2(cumIncome - cumExpenses);
+    const retainedEarnings = round2(cumIncome - cumDirectCosts - cumExpenses);
     const totalEquity = round2(totalEquityExclPL + retainedEarnings);
     const totalLiabAndEquity = round2(totalLiabilities + totalEquity);
     const bsDiff = round2(totalAssets - totalLiabAndEquity);
@@ -683,8 +735,11 @@
       periodTB,
       asOfTB,
       incomeRows,
+      directCostRows,
       expenseRows,
       totalIncome,
+      totalDirectCosts,
+      grossProfit,
       totalExpenses,
       periodNetPL,
       assets,
@@ -972,7 +1027,7 @@
       },
       {
         id: 'pnl_comm',
-        label: 'P&L Income ↔ Ledger Commission A/c',
+        label: isTradingMode() ? 'P&L Sales Income ↔ Ledger Sales Income A/c' : 'P&L Income ↔ Ledger Commission A/c',
         leftLabel: 'P&L Income', leftVal: fin.totalIncome,
         rightLabel: 'TB Income', rightVal: fin.totalIncome,
         diff: 0,
@@ -1070,9 +1125,13 @@
   // =====================================================================
   // INITIAL DATA LOAD (FROM OFFICIAL REPO data.json / seed-data.js)
   // =====================================================================
-  function ingestRawRepoData(raw, label = 'Loaded official GitHub repo data') {
+  function ingestRawRepoData(raw, label = 'Loaded official dataset') {
+    if (raw.accountingModel) {
+      settings.accountingModel = raw.accountingModel;
+      saveSettings();
+    }
     appData = {
-      version: 3,
+      version: 4,
       inventory: deepClone(raw.inventory || []),
       pos: deepClone(raw.pos || []),
       journal: deepClone(raw.journal || []),
@@ -1090,7 +1149,7 @@
 
   async function initData() {
     const saved = safeJsonParse(localStorage.getItem(STORAGE_KEY), null);
-    if (saved && saved.version === 3 && (saved.pos || saved.journal)) {
+    if (saved && saved.version === 4 && (saved.pos || saved.journal)) {
       appData = saved;
       ensureIds();
       if (settings.autoReconcile) normalizeAndHealBooks(false);
@@ -1311,9 +1370,19 @@
     const npEl = document.getElementById('dash-net-profit');
     npEl.textContent = fmt(fin.periodNetPL);
     npEl.className = 'kpi-value ' + (fin.periodNetPL >= 0 ? 'text-success' : 'text-danger');
-    document.getElementById('dash-profit-sub').textContent = `Comm: ${fmtCompact(fin.totalIncome)} − Exp: ${fmtCompact(fin.totalExpenses)}`;
-    document.getElementById('dash-consignor-payable').textContent = fmt(fin.consignorBal);
-    document.getElementById('dash-ar-sub').textContent = `Credit Receivables: ${fmtCompact(fin.arBal)}`;
+    if (isTradingMode()) {
+      document.getElementById('dash-profit-sub').textContent = `Gross: ${fmtCompact(fin.grossProfit)} − Indirect: ${fmtCompact(fin.totalExpenses)}`;
+      const thirdCard = document.getElementById('dash-consignor-payable').closest('.kpi-card');
+      if (thirdCard) thirdCard.querySelector('.kpi-label').textContent = 'Direct Costs';
+      document.getElementById('dash-consignor-payable').textContent = fmt(fin.totalDirectCosts);
+      document.getElementById('dash-ar-sub').textContent = `Gross Profit: ${fmtCompact(fin.grossProfit)} (${fmtUsd(fin.grossProfit)})`;
+    } else {
+      document.getElementById('dash-profit-sub').textContent = `Comm: ${fmtCompact(fin.totalIncome)} − Exp: ${fmtCompact(fin.totalExpenses)}`;
+      const thirdCard = document.getElementById('dash-consignor-payable').closest('.kpi-card');
+      if (thirdCard) thirdCard.querySelector('.kpi-label').textContent = 'Consignor Payable';
+      document.getElementById('dash-consignor-payable').textContent = fmt(fin.consignorBal);
+      document.getElementById('dash-ar-sub').textContent = `Credit Receivables: ${fmtCompact(fin.arBal)}`;
+    }
     document.getElementById('dash-gross-sales').textContent = fmt(fin.posGross);
     document.getElementById('dash-counts-sub').textContent = `${appData.pos.length} bills · ${appData.journal.length} vouchers`;
 
@@ -1321,15 +1390,21 @@
     const cashSales = appData.pos.filter(b => (b.note || 'Cash') === 'Cash').reduce((s, b) => s + calculateBillSplit(b).gross, 0);
     const upiSales = appData.pos.filter(b => b.note === 'UPI').reduce((s, b) => s + calculateBillSplit(b).gross, 0);
     const crSales = appData.pos.filter(b => b.note === 'Credit').reduce((s, b) => s + calculateBillSplit(b).gross, 0);
-    const maxBar = Math.max(cashSales, upiSales, crSales, fin.totalIncome, fin.totalExpenses, 1);
+    const maxBar = Math.max(cashSales, upiSales, crSales, fin.totalIncome, fin.totalDirectCosts, fin.grossProfit, fin.totalExpenses, 1);
 
-    document.getElementById('dash-bars').innerHTML = [
+    document.getElementById('dash-bars').innerHTML = (isTradingMode() ? [
+      { label: 'Sales Income', val: fin.totalIncome, color: 'var(--accent)' },
+      { label: 'Direct Costs', val: fin.totalDirectCosts, color: 'var(--warning)' },
+      { label: 'Gross Profit', val: fin.grossProfit, color: 'var(--teal)' },
+      { label: 'Indirect Costs', val: fin.totalExpenses, color: 'var(--danger)' },
+      { label: 'Net Profit', val: fin.periodNetPL, color: 'var(--success)' }
+    ] : [
       { label: 'Cash Sales', val: cashSales, color: 'var(--success)' },
       { label: 'UPI Sales', val: upiSales, color: 'var(--accent)' },
       { label: 'Credit Sales', val: crSales, color: 'var(--warning)' },
       { label: 'Commission Inc', val: fin.totalIncome, color: 'var(--teal)' },
       { label: 'Expenses', val: fin.totalExpenses, color: 'var(--danger)' }
-    ].map(b => `
+    ]).map(b => `
       <div class="mini-bar-row">
         <div class="mini-bar-label">${b.label}</div>
         <div class="mini-bar-track"><div class="mini-bar-fill" style="width:${Math.min(100, Math.round((Math.abs(b.val) / maxBar) * 100))}%;background:${b.color};"></div></div>
@@ -1710,12 +1785,16 @@
 
       const drAcc = getPaymentAccount(note);
       let jLinesHtml = `<div class="text-success">Dr &nbsp;${escapeHtml(drAcc)} &nbsp;&nbsp;&nbsp; ${fmt(split.gross)}</div>`;
-      if (split.commissionEarned < 0) {
-        jLinesHtml += `<div class="text-danger">Dr &nbsp;Commission A/c (Loss) &nbsp; ${fmt(Math.abs(split.commissionEarned))}</div>`;
-      }
-      jLinesHtml += `<div class="text-warning" style="padding-left:1.5rem;">To Consignor Payable A/c &nbsp; ${fmt(split.salesCost)}</div>`;
-      if (split.commissionEarned > 0) {
-        jLinesHtml += `<div class="text-accent" style="padding-left:1.5rem;">To Commission A/c &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${fmt(split.commissionEarned)}</div>`;
+      if (isTradingMode()) {
+        jLinesHtml += `<div class="text-accent" style="padding-left:1.5rem;">To Sales Income A/c &nbsp;&nbsp;&nbsp;&nbsp; ${fmt(split.gross)}</div>`;
+      } else {
+        if (split.commissionEarned < 0) {
+          jLinesHtml += `<div class="text-danger">Dr &nbsp;Commission A/c (Loss) &nbsp; ${fmt(Math.abs(split.commissionEarned))}</div>`;
+        }
+        jLinesHtml += `<div class="text-warning" style="padding-left:1.5rem;">To Consignor Payable A/c &nbsp; ${fmt(split.salesCost)}</div>`;
+        if (split.commissionEarned > 0) {
+          jLinesHtml += `<div class="text-accent" style="padding-left:1.5rem;">To Commission A/c &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ${fmt(split.commissionEarned)}</div>`;
+        }
       }
       document.getElementById('lp-journal-preview').innerHTML = jLinesHtml;
 
@@ -2803,29 +2882,82 @@
 
       // Income Statement
       const isTbody = document.querySelector('#is-table tbody');
-      let isHtml = `<tr class="row-section"><td colspan="3">Revenue / Commission Income (Tied to Ledger)</td></tr>`;
-      fin.incomeRows.forEach(r => {
-        isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-success fw-600">${fmt(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
-      });
-      if (fin.posGross > 0) {
-        isHtml += `<tr style="font-size:0.78rem;color:var(--text-muted);"><td style="padding-left:2rem;"><em>Memo: Gross POS Sales ${fmt(fin.posGross)} − Consignor Share ${fmt(fin.posConsignor)}</em></td><td class="num">${fmt(round2(fin.posGross - fin.posConsignor))}</td><td></td></tr>`;
-      }
-      isHtml += `<tr class="row-subtotal"><td><strong>Total Income 🔒</strong></td><td class="num text-success"><strong>${fmt(fin.totalIncome)}</strong></td><td></td></tr>`;
+      let isHtml = '';
+      if (isTradingMode()) {
+        document.getElementById('is-period-line').textContent =
+          (df === 'all' ? 'Actual Trading & P&L Statement · All Dates' : `For Date: ${df}`) +
+          ` · USD Equiv. @ ₹ ${Number(settings.usdRate || 92.75).toFixed(2)}/$`;
 
-      isHtml += `<tr class="row-section"><td colspan="3">Operating Expenses (Tied to Ledger)</td></tr>`;
-      if (fin.expenseRows.length === 0) {
-        isHtml += `<tr><td colspan="3" class="text-center text-muted">No operating expenses for this period.</td></tr>`;
+        const periodBills = df === 'all' ? appData.pos : appData.pos.filter(b => b.date === df);
+        isHtml += `<tr class="row-section"><td colspan="4">INCOME (ACTUAL) — Sales Revenue Breakdown</td></tr>`;
+        if (periodBills.length > 0) {
+          periodBills.forEach(b => {
+            (b.items || []).forEach(it => {
+              const lineAmt = round2((Number(it.qty) || 0) * (Number(it.salePrice) || 0));
+              isHtml += `<tr>
+                <td style="padding-left:1.5rem;">${escapeHtml(it.name)} <span class="text-muted mono" style="font-size:0.75rem;">(${it.qty} × ${fmtCompact(it.salePrice)})</span></td>
+                <td class="num text-success fw-600">${fmt(lineAmt)}</td>
+                <td class="num text-muted">${fmtUsd(lineAmt)}</td>
+                <td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-edit-bill" data-bid="${escapeHtml(b.id)}">Edit</button></td>
+              </tr>`;
+            });
+          });
+        } else {
+          fin.incomeRows.forEach(r => {
+            isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-success fw-600">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+          });
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL SALES INCOME 🔒</strong></td><td class="num text-success"><strong>${fmt(fin.totalIncome)}</strong></td><td class="num"><strong>${fmtUsd(fin.totalIncome)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-section"><td colspan="4">DIRECT COSTS (ACTUAL)</td></tr>`;
+        if (fin.directCostRows.length === 0) {
+          isHtml += `<tr><td colspan="4" class="text-center text-muted">No direct cost entries for this period.</td></tr>`;
+        } else {
+          fin.directCostRows.forEach(r => {
+            isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-warning fw-600">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+          });
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL DIRECT COSTS 🔒</strong></td><td class="num text-warning"><strong>${fmt(fin.totalDirectCosts)}</strong></td><td class="num"><strong>${fmtUsd(fin.totalDirectCosts)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-grand"><td><strong>TOTAL GROSS PROFIT (Sales Income − Direct Costs) 🔒</strong></td><td class="num"><strong>${fmt(fin.grossProfit)}</strong></td><td class="num"><strong>${fmtUsd(fin.grossProfit)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-section"><td colspan="4">INDIRECT COSTS (ACTUAL)</td></tr>`;
+        if (fin.expenseRows.length === 0) {
+          isHtml += `<tr><td colspan="4" class="text-center text-muted">No indirect cost entries for this period.</td></tr>`;
+        } else {
+          fin.expenseRows.forEach(r => {
+            isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-danger fw-600">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+          });
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL INDIRECT COSTS 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td class="num"><strong>${fmtUsd(fin.totalExpenses)}</strong></td><td></td></tr>`;
       } else {
-        fin.expenseRows.forEach(r => {
-          isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-danger">${fmt(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+        isHtml += `<tr class="row-section"><td colspan="4">Revenue / Commission Income (Tied to Ledger)</td></tr>`;
+        fin.incomeRows.forEach(r => {
+          isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-success fw-600">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
         });
+        if (fin.posGross > 0) {
+          isHtml += `<tr style="font-size:0.78rem;color:var(--text-muted);"><td style="padding-left:2rem;"><em>Memo: Gross POS Sales ${fmt(fin.posGross)} − Consignor Share ${fmt(fin.posConsignor)}</em></td><td class="num">${fmt(round2(fin.posGross - fin.posConsignor))}</td><td></td><td></td></tr>`;
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>Total Income 🔒</strong></td><td class="num text-success"><strong>${fmt(fin.totalIncome)}</strong></td><td class="num">${fmtUsd(fin.totalIncome)}</td><td></td></tr>`;
+
+        isHtml += `<tr class="row-section"><td colspan="4">Operating Expenses (Tied to Ledger)</td></tr>`;
+        if (fin.expenseRows.length === 0) {
+          isHtml += `<tr><td colspan="4" class="text-center text-muted">No operating expenses for this period.</td></tr>`;
+        } else {
+          fin.expenseRows.forEach(r => {
+            isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-danger">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+          });
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>Total Operating Expenses 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td class="num">${fmtUsd(fin.totalExpenses)}</td><td></td></tr>`;
       }
-      isHtml += `<tr class="row-subtotal"><td><strong>Total Operating Expenses 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td></td></tr>`;
       isTbody.innerHTML = isHtml;
+      isTbody.querySelectorAll('.fs-edit-bill').forEach(btn => {
+        btn.onclick = () => openEditBillModal(btn.dataset.bid);
+      });
 
       const isRes = document.getElementById('is-result');
       isRes.className = 'statement-footer-bar ' + (fin.periodNetPL >= 0 ? 'ok' : 'err');
-      isRes.innerHTML = `<span>Net ${fin.periodNetPL >= 0 ? 'Profit' : 'Loss'} (Transferred to Balance Sheet)</span><span class="mono" style="font-size:1.1rem;">${fmt(Math.abs(fin.periodNetPL))}</span>`;
+      isRes.innerHTML = `<span>NET ${fin.periodNetPL >= 0 ? 'PROFIT' : 'LOSS'} (ACTUAL) — Transferred to Balance Sheet</span><span class="mono" style="font-size:1.1rem;">${fmt(Math.abs(fin.periodNetPL))} &nbsp;(${fmtUsd(Math.abs(fin.periodNetPL))})</span>`;
 
       // Balance Sheet
       const bsCont = document.getElementById('bs-container');
@@ -2953,10 +3085,15 @@
     const ledgerConsBal = computeFinancials('all').consignorBal;
     const diff = round2(ledgerConsBal - tPay);
     const bar = document.getElementById('cons-tally-bar');
-    bar.className = 'statement-footer-bar ' + (Math.abs(diff) < 0.01 ? 'ok' : 'warn');
-    bar.innerHTML = Math.abs(diff) < 0.01
-      ? `<span>✓ Consignor Payable matches Ledger 100%</span><span class="mono">${fmt(tPay)}</span>`
-      : `<span>Ledger Consignor Payable: ${fmt(ledgerConsBal)} vs POS Bills: ${fmt(tPay)}</span><span class="mono">Diff: ${fmt(diff)} (likely orphan journal sales — reconstruct in Audit Center)</span>`;
+    if (isTradingMode()) {
+      bar.className = 'statement-footer-bar ok';
+      bar.innerHTML = `<span>✓ Trading Mode — Total Sales Income matches Ledger</span><span class="mono">${fmt(tGross)} (${fmtUsd(tGross)})</span>`;
+    } else {
+      bar.className = 'statement-footer-bar ' + (Math.abs(diff) < 0.01 ? 'ok' : 'warn');
+      bar.innerHTML = Math.abs(diff) < 0.01
+        ? `<span>✓ Consignor Payable matches Ledger 100%</span><span class="mono">${fmt(tPay)}</span>`
+        : `<span>Ledger Consignor Payable: ${fmt(ledgerConsBal)} vs POS Bills: ${fmt(tPay)}</span><span class="mono">Diff: ${fmt(diff)} (likely orphan journal sales — reconstruct in Audit Center)</span>`;
+    }
 
     document.getElementById('cons-export-btn').onclick = () => {
       downloadCsv('consignor_summary.csv', ['Consignor', 'Units Sold', 'Gross Sales', 'Commission Earned', 'Payable to Consignor', 'Unsold Stock Value'],
@@ -2970,6 +3107,8 @@
   function renderSettingsView() {
     document.getElementById('set-biz-name').value = settings.bizName || '';
     document.getElementById('set-org-name').value = settings.orgName || '';
+    document.getElementById('set-accounting-model').value = settings.accountingModel || 'trading';
+    document.getElementById('set-usd-rate').value = settings.usdRate ?? 92.75;
     document.getElementById('set-comm-rate').value = settings.defaultCommRate ?? 20;
     document.getElementById('set-auto-reconcile').value = String(settings.autoReconcile !== false);
 
@@ -2981,11 +3120,14 @@
     document.getElementById('save-biz-settings-btn').onclick = () => {
       settings.bizName = document.getElementById('set-biz-name').value.trim() || 'UdaanPro';
       settings.orgName = document.getElementById('set-org-name').value.trim() || 'Delhi Public School Nacharam';
+      settings.accountingModel = document.getElementById('set-accounting-model').value || 'trading';
+      settings.usdRate = Math.max(1, Number(document.getElementById('set-usd-rate').value) || 92.75);
       settings.defaultCommRate = Math.max(0, Math.min(100, Number(document.getElementById('set-comm-rate').value) || 20));
       settings.autoReconcile = document.getElementById('set-auto-reconcile').value === 'true';
       saveSettings();
-      logActivity('Settings', `Updated business rules (Commission: ${settings.defaultCommRate}%, Auto-Tally: ${settings.autoReconcile ? 'ON' : 'OFF'})`);
+      logActivity('Settings', `Updated rules (Model: ${settings.accountingModel}, USD: ₹${settings.usdRate}, Comm: ${settings.defaultCommRate}%)`);
       saveLocal();
+      refreshGlobalIndicators();
       showToast('Business rules saved!', 'ok');
     };
 

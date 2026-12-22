@@ -861,8 +861,9 @@ a:hover { text-decoration: underline; }
 .badge-asset     { background: var(--accent-soft);  color: var(--accent); }
 .badge-liability { background: var(--warning-soft); color: var(--warning); }
 .badge-equity    { background: var(--purple-soft);  color: var(--purple); }
-.badge-income    { background: var(--success-soft); color: var(--success); }
-.badge-expense   { background: var(--danger-soft);  color: var(--danger); }
+.badge-income      { background: var(--success-soft); color: var(--success); }
+.badge-direct_cost { background: var(--warning-soft); color: var(--warning); }
+.badge-expense     { background: var(--danger-soft);  color: var(--danger); }
 .badge-neutral   { background: var(--bg-muted);     color: var(--text-secondary); }
 .badge-teal      { background: var(--teal-soft);    color: var(--teal); }
 .badge-clickable { cursor: pointer; border: 1px solid transparent; }
