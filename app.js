@@ -7,8 +7,8 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'udaanLedgerV4';
-  const SETTINGS_KEY = 'udaanLedgerSettingsV4';
+  const STORAGE_KEY = 'udaanLedgerV6';
+  const SETTINGS_KEY = 'udaanLedgerSettingsV6';
   const ROLE_KEY = 'udaanLedgerRoleV3';
   const THEME_KEY = 'udaanLedgerThemeV3';
   const PAGE_SIZE = 40;
@@ -23,7 +23,7 @@
   let settings = Object.assign({
     bizName: 'UdaanPro',
     orgName: 'Delhi Public School Nacharam',
-    accountingModel: 'trading', // 'trading' | 'consignment'
+    accountingModel: 'consignment', // 'consignment' (repo data) | 'trading'
     usdRate: 92.75,
     defaultCommRate: 20,
     autoReconcile: true,
@@ -34,7 +34,7 @@
   }, safeJsonParse(localStorage.getItem(SETTINGS_KEY), {}));
 
   let appData = {
-    version: 4,
+    version: 5,
     inventory: [],
     pos: [],
     journal: [],
@@ -106,7 +106,7 @@
   }
 
   function isTradingMode() {
-    return (settings.accountingModel || 'trading') === 'trading';
+    return (settings.accountingModel || 'consignment') === 'trading';
   }
 
   function escapeHtml(str) {
@@ -1131,7 +1131,7 @@
       saveSettings();
     }
     appData = {
-      version: 4,
+      version: 6,
       inventory: deepClone(raw.inventory || []),
       pos: deepClone(raw.pos || []),
       journal: deepClone(raw.journal || []),
@@ -1149,7 +1149,7 @@
 
   async function initData() {
     const saved = safeJsonParse(localStorage.getItem(STORAGE_KEY), null);
-    if (saved && saved.version === 4 && (saved.pos || saved.journal)) {
+    if (saved && saved.version === 6 && (saved.pos || saved.journal)) {
       appData = saved;
       ensureIds();
       if (settings.autoReconcile) normalizeAndHealBooks(false);
@@ -2931,28 +2931,102 @@
         }
         isHtml += `<tr class="row-subtotal"><td><strong>TOTAL INDIRECT COSTS 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td class="num"><strong>${fmtUsd(fin.totalExpenses)}</strong></td><td></td></tr>`;
       } else {
-        isHtml += `<tr class="row-section"><td colspan="4">Revenue / Commission Income (Tied to Ledger)</td></tr>`;
-        fin.incomeRows.forEach(r => {
-          isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-success fw-600">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
-        });
-        if (fin.posGross > 0) {
-          isHtml += `<tr style="font-size:0.78rem;color:var(--text-muted);"><td style="padding-left:2rem;"><em>Memo: Gross POS Sales ${fmt(fin.posGross)} − Consignor Share ${fmt(fin.posConsignor)}</em></td><td class="num">${fmt(round2(fin.posGross - fin.posConsignor))}</td><td></td><td></td></tr>`;
-        }
-        isHtml += `<tr class="row-subtotal"><td><strong>Total Income 🔒</strong></td><td class="num text-success"><strong>${fmt(fin.totalIncome)}</strong></td><td class="num">${fmtUsd(fin.totalIncome)}</td><td></td></tr>`;
+        // Real Repo Consignment Data displayed in the exact Screenshot Format:
+        // INCOME (ACTUAL) -> DIRECT COSTS (ACTUAL) -> TOTAL GROSS PROFIT -> INDIRECT COSTS (ACTUAL) -> NET PROFIT (ACTUAL)
+        document.getElementById('is-period-line').textContent =
+          (df === 'all' ? 'Actual Sales, Direct & Indirect Costs · All Dates' : `For Date: ${df}`) +
+          ` · USD Equiv. @ ₹ ${Number(settings.usdRate || 92.75).toFixed(2)}/$`;
 
-        isHtml += `<tr class="row-section"><td colspan="4">Operating Expenses (Tied to Ledger)</td></tr>`;
+        const periodConsignor = fin.periodTB.accounts['Consignor Payable A/c']
+          ? round2(fin.periodTB.accounts['Consignor Payable A/c'].credit - fin.periodTB.accounts['Consignor Payable A/c'].debit)
+          : 0;
+        const totalSalesIncome = round2(fin.totalIncome + periodConsignor);
+        const totalDirectAll = round2(periodConsignor + fin.totalDirectCosts);
+        const grossProfitAll = round2(totalSalesIncome - totalDirectAll);
+
+        // Product-by-product summary from real POS bills in selected period
+        const periodBills = df === 'all' ? appData.pos : appData.pos.filter(b => b.date === df);
+        const prodMap = {};
+        let posSum = 0;
+        periodBills.forEach(b => {
+          (b.items || []).forEach(it => {
+            const k = (it.name || 'Item').trim();
+            if (!prodMap[k]) prodMap[k] = { name: k, qty: 0, total: 0 };
+            const q = Number(it.qty) || 0;
+            const amt = round2(q * (Number(it.salePrice) || 0));
+            prodMap[k].qty += q;
+            prodMap[k].total = round2(prodMap[k].total + amt);
+            posSum = round2(posSum + amt);
+          });
+        });
+        const prodRows = Object.values(prodMap).sort((a, b) => b.total - a.total);
+        const orphanDiff = round2(totalSalesIncome - posSum);
+
+        isHtml += `<tr class="row-section"><td colspan="4">INCOME (ACTUAL) — Product Sales Breakdown (${periodBills.length} POS Bills)</td></tr>`;
+        prodRows.forEach(p => {
+          const avg = p.qty > 0 ? round2(p.total / p.qty) : 0;
+          isHtml += `<tr>
+            <td style="padding-left:1.5rem;">${escapeHtml(p.name)} <span class="text-muted mono" style="font-size:0.74rem;">(${p.qty} × avg ${fmtCompact(avg)})</span></td>
+            <td class="num text-success fw-500">${fmt(p.total)}</td>
+            <td class="num text-muted">${fmtUsd(p.total)}</td>
+            <td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-nav-bills">Bills</button></td>
+          </tr>`;
+        });
+        if (Math.abs(orphanDiff) > 0.01) {
+          isHtml += `<tr>
+            <td style="padding-left:1.5rem;"><em>Unlinked Sale Journals (Orphan Entries in Repo)</em></td>
+            <td class="num text-warning fw-500">${fmt(orphanDiff)}</td>
+            <td class="num text-muted">${fmtUsd(orphanDiff)}</td>
+            <td class="text-center no-print"><button class="btn btn-ghost btn-sm" data-nav="reconcile">Audit</button></td>
+          </tr>`;
+        }
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL SALES INCOME 🔒</strong> <span class="text-muted" style="font-weight:400;font-size:0.76rem;">(Commission: ${fmt(fin.totalIncome)} + Consignor Cost: ${fmt(periodConsignor)})</span></td><td class="num text-success"><strong>${fmt(totalSalesIncome)}</strong></td><td class="num"><strong>${fmtUsd(totalSalesIncome)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-section"><td colspan="4">DIRECT COSTS (ACTUAL)</td></tr>`;
+        if (Math.abs(periodConsignor) > 0.001) {
+          isHtml += `<tr>
+            <td style="padding-left:1.5rem;">Cost of Goods / Consignor Payout <span class="text-muted" style="font-size:0.74rem;">(Consignor Payable A/c)</span></td>
+            <td class="num text-warning fw-600">${fmt(periodConsignor)}</td>
+            <td class="num text-muted">${fmtUsd(periodConsignor)}</td>
+            <td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="Consignor Payable A/c">Drill</button></td>
+          </tr>`;
+        }
+        fin.directCostRows.forEach(r => {
+          isHtml += `<tr>
+            <td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td>
+            <td class="num text-warning fw-600">${fmt(r.amount)}</td>
+            <td class="num text-muted">${fmtUsd(r.amount)}</td>
+            <td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td>
+          </tr>`;
+        });
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL DIRECT COSTS 🔒</strong></td><td class="num text-warning"><strong>${fmt(totalDirectAll)}</strong></td><td class="num"><strong>${fmtUsd(totalDirectAll)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-grand"><td><strong>TOTAL GROSS PROFIT (Sales Income − Direct Costs) 🔒</strong></td><td class="num"><strong>${fmt(grossProfitAll)}</strong></td><td class="num"><strong>${fmtUsd(grossProfitAll)}</strong></td><td></td></tr>`;
+
+        isHtml += `<tr class="row-section"><td colspan="4">INDIRECT COSTS (ACTUAL)</td></tr>`;
         if (fin.expenseRows.length === 0) {
-          isHtml += `<tr><td colspan="4" class="text-center text-muted">No operating expenses for this period.</td></tr>`;
+          isHtml += `<tr><td colspan="4" class="text-center text-muted">No indirect cost entries for this period.</td></tr>`;
         } else {
           fin.expenseRows.forEach(r => {
-            isHtml += `<tr><td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td><td class="num text-danger">${fmt(r.amount)}</td><td class="num text-muted">${fmtUsd(r.amount)}</td><td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td></tr>`;
+            isHtml += `<tr>
+              <td style="padding-left:1.5rem;">${escapeHtml(r.account)}</td>
+              <td class="num text-danger fw-600">${fmt(r.amount)}</td>
+              <td class="num text-muted">${fmtUsd(r.amount)}</td>
+              <td class="text-center no-print"><button class="btn btn-ghost btn-sm fs-drill" data-acc="${escapeHtml(r.account)}">Drill</button></td>
+            </tr>`;
           });
         }
-        isHtml += `<tr class="row-subtotal"><td><strong>Total Operating Expenses 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td class="num">${fmtUsd(fin.totalExpenses)}</td><td></td></tr>`;
+        isHtml += `<tr class="row-subtotal"><td><strong>TOTAL INDIRECT COSTS 🔒</strong></td><td class="num text-danger"><strong>${fmt(fin.totalExpenses)}</strong></td><td class="num"><strong>${fmtUsd(fin.totalExpenses)}</strong></td><td></td></tr>`;
       }
       isTbody.innerHTML = isHtml;
       isTbody.querySelectorAll('.fs-edit-bill').forEach(btn => {
         btn.onclick = () => openEditBillModal(btn.dataset.bid);
+      });
+      isTbody.querySelectorAll('.fs-nav-bills').forEach(btn => {
+        btn.onclick = () => navigateTo('bill-history');
+      });
+      isTbody.querySelectorAll('[data-nav]').forEach(btn => {
+        btn.onclick = () => navigateTo(btn.dataset.nav);
       });
 
       const isRes = document.getElementById('is-result');
